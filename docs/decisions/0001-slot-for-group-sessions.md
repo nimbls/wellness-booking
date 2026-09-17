@@ -23,7 +23,7 @@
 
 ## Последствия
 
-- `Booking` теряет поля `specialist_id`, `hall_id`, `service_id`, `scheduled_at`,
+- `Booking` теряет поля `specialist_id`, `room_id`, `service_id`, `scheduled_at`,
   получает `slot_id`.
 - Контроль переполнения выполняется по слоту: число активных броней ≤ `Slot.capacity`.
 - Открылся вопрос о привязке услуги к слоту — OQ-13.

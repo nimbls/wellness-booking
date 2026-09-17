@@ -17,7 +17,7 @@ SUNDAY = 6
 
 @dataclass(kw_only=True)
 class ScheduleRule(Entity):
-    hall_id: UUID
+    room_id: UUID
     specialist_id: UUID
     service_id: UUID
     weekday: int
@@ -50,26 +50,26 @@ class ScheduleException(Entity):
     date_from: date
     date_to: date
     specialist_id: UUID | None = None
-    hall_id: UUID | None = None
+    room_id: UUID | None = None
     reason: str | None = None
 
     def __post_init__(self) -> None:
-        if self.specialist_id is None and self.hall_id is None:
+        if self.specialist_id is None and self.room_id is None:
             raise InvalidSchedule("Исключение должно указывать специалиста или зал")
         if self.date_to < self.date_from:
             raise InvalidSchedule("Дата окончания исключения раньше даты начала")
 
-    def blocks(self, *, day: date, specialist_id: UUID, hall_id: UUID) -> bool:
+    def blocks(self, *, day: date, specialist_id: UUID, room_id: UUID) -> bool:
         if not self.date_from <= day <= self.date_to:
             return False
         if self.specialist_id is not None and self.specialist_id == specialist_id:
             return True
-        return self.hall_id is not None and self.hall_id == hall_id
+        return self.room_id is not None and self.room_id == room_id
 
 
 @dataclass(kw_only=True)
 class Slot(Entity):
-    hall_id: UUID
+    room_id: UUID
     specialist_id: UUID
     service_id: UUID
     starts_at: datetime

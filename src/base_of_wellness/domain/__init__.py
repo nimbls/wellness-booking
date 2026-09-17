@@ -1,6 +1,6 @@
 from base_of_wellness.domain.base import Entity, new_id, utcnow
 from base_of_wellness.domain.booking import OCCUPYING_STATUSES, Booking
-from base_of_wellness.domain.catalog import Hall, Service
+from base_of_wellness.domain.catalog import Room, Service
 from base_of_wellness.domain.client import Client
 from base_of_wellness.domain.enums import (
     BookingStatus,
@@ -51,7 +51,6 @@ __all__ = [
     "DiscountType",
     "DomainError",
     "Entity",
-    "Hall",
     "Inquiry",
     "InquiryStatus",
     "InvalidDiscount",
@@ -68,6 +67,7 @@ __all__ = [
     "PaymentStage",
     "Rejection",
     "RejectionKind",
+    "Room",
     "ScheduleException",
     "ScheduleRule",
     "Service",

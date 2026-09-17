@@ -20,7 +20,7 @@ _ALLOWED: dict[InquiryStatus, frozenset[InquiryStatus]] = {
 class Inquiry(Entity):
     client_id: UUID
     specialist_id: UUID | None = None
-    hall_id: UUID | None = None
+    room_id: UUID | None = None
     service_id: UUID | None = None
     comment: str | None = None
     status: InquiryStatus = InquiryStatus.NEW

@@ -5,7 +5,7 @@ from base_of_wellness.domain.money import validate_price
 
 
 @dataclass(kw_only=True)
-class Hall(Entity):
+class Room(Entity):
     name: str
     description: str | None = None
 

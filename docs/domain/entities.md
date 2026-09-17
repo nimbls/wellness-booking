@@ -41,7 +41,7 @@
 | `phone` | str | нет | телефон | ADR-0010 |
 | `is_active` | bool | да | работает ли сейчас | ADR-0010 |
 
-## Hall — зал
+## Room — зал
 
 | Поле | Тип | Обяз. | Описание | Статус |
 |------|-----|-------|----------|--------|
@@ -63,7 +63,7 @@
 
 | Поле | Тип | Обяз. | Описание | Статус |
 |------|-----|-------|----------|--------|
-| `hall_id` | FK Hall | да | | ADR-0002 |
+| `room_id` | FK Room | да | | ADR-0002 |
 | `specialist_id` | FK Specialist | да | | ADR-0002 |
 | `service_id` | FK Service | да | | ADR-0006 |
 | `weekday` | int 0–6 | да | день недели | ADR-0002 |
@@ -80,12 +80,12 @@
 | Поле | Тип | Обяз. | Описание | Статус |
 |------|-----|-------|----------|--------|
 | `specialist_id` | FK Specialist | нет | исключение по специалисту | ADR-0002 |
-| `hall_id` | FK Hall | нет | исключение по залу | ADR-0002 |
+| `room_id` | FK Room | нет | исключение по залу | ADR-0002 |
 | `date_from` | date | да | | ADR-0002 |
 | `date_to` | date | да | | ADR-0002 |
 | `reason` | str | нет | причина | ADR-0002 |
 
-Заполнено хотя бы одно из `specialist_id` / `hall_id`.
+Заполнено хотя бы одно из `specialist_id` / `room_id`.
 
 ## Slot — занятие
 
@@ -94,7 +94,7 @@
 | Поле | Тип | Обяз. | Описание | Статус |
 |------|-----|-------|----------|--------|
 | `schedule_rule_id` | FK ScheduleRule | нет | пусто у ручного слота | ADR-0002 |
-| `hall_id` | FK Hall | да | | ADR-0001 |
+| `room_id` | FK Room | да | | ADR-0001 |
 | `specialist_id` | FK Specialist | да | | ADR-0001 |
 | `service_id` | FK Service | да | | ADR-0006 |
 | `starts_at` | datetime | да | | ADR-0001 |
@@ -110,7 +110,7 @@
 |------|-----|-------|----------|--------|
 | `client_id` | FK Client | да | | ok |
 | `specialist_id` | FK Specialist | нет | | ok |
-| `hall_id` | FK Hall | нет | | ok |
+| `room_id` | FK Room | нет | | ok |
 | `service_id` | FK Service | нет | | ok |
 | `comment` | str | нет | комментарий клиента | ok |
 | `status` | enum | да | `new` \| `overdue` \| `booked` \| `rejected` | ADR-0008 |
@@ -174,4 +174,4 @@
 `SpecialistService` — какой специалист какие услуги оказывает: `specialist_id`,
 `service_id`.
 
-`HallSpecialist` — кто в каких залах работает: `hall_id`, `specialist_id`.
+`RoomSpecialist` — кто в каких залах работает: `room_id`, `specialist_id`.

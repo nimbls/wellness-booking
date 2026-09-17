@@ -23,7 +23,7 @@ def make_slot(
 ) -> Slot:
     start = starts_at or utcnow() + timedelta(days=1)
     return Slot(
-        hall_id=uuid4(),
+        room_id=uuid4(),
         specialist_id=uuid4(),
         service_id=uuid4(),
         starts_at=start,
