@@ -6,7 +6,7 @@ from base_of_wellness.domain.errors import ClientAnonymized
 from base_of_wellness.domain.phone import normalize_phone
 
 ANONYMIZED_FULL_NAME = "Иван Иванов"
-ANONYMIZED_PHONE = "+12345567889"
+ANONYMIZED_PHONE = "+70000000000"
 
 
 @dataclass(kw_only=True)

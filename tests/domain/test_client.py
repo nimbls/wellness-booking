@@ -32,13 +32,17 @@ def test_anonymize_clears_personal_data_and_keeps_id() -> None:
     client.anonymize()
     assert client.is_anonymized
     assert client.id == client_id
-    assert client.phone == ANONYMIZED_PHONE == "+12345567889"
+    assert client.phone == ANONYMIZED_PHONE == "+70000000000"
     assert client.full_name == ANONYMIZED_FULL_NAME == "Иван Иванов"
     assert client.email is None
     assert client.socials == {}
     assert client.reason_for_visit is None
     assert client.health_notes is None
     assert client.internal_notes is None
+
+
+def test_anonymized_phone_is_already_normalized() -> None:
+    assert normalize_phone(ANONYMIZED_PHONE) == ANONYMIZED_PHONE
 
 
 def test_anonymized_client_cannot_be_edited() -> None:
