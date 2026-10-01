@@ -22,6 +22,9 @@
 
 Телефон уникален среди клиентов без `deleted_at` и `anonymized_at` (ADR-0016).
 
+У обезличенного клиента `full_name` = `Иван Иванов`, `phone` = `+12345567889`
+(ADR-0026); необязательные поля пусты.
+
 ## Specialist — специалист
 
 | Поле | Тип | Обяз. | Описание | Статус |
@@ -125,7 +128,7 @@
 | `slot_id` | FK Slot | да | | ADR-0001 |
 | `price_amount` | int | да | копейки; по умолчанию копия цены услуги слота, оператор может изменить | ADR-0004 |
 | `discount_type` | enum | нет | `amount` \| `percent` | ADR-0012 |
-| `discount_value` | int | нет | копейки при `amount`, проценты при `percent` | ADR-0012 |
+| `discount_value` | int | нет | копейки при `amount`, проценты при `percent`; > 0, при `percent` ≤ 100 | ADR-0012, ADR-0027 |
 | `status` | enum | да | `active` \| `needs_attention` \| `cancelled_by_client` \| `completed` \| `no_show` | ADR-0013 |
 | `inquiry_id` | FK Inquiry | нет | пусто, если оператор записал клиента напрямую | ADR-0008 |
 | `created_by_operator_id` | FK Operator | да | | ADR-0010 |

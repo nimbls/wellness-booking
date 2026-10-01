@@ -1,6 +1,7 @@
 import pytest
 
 from base_of_wellness.domain import Client, ClientAnonymized, InvalidPhone, normalize_phone
+from base_of_wellness.domain.client import ANONYMIZED_FULL_NAME, ANONYMIZED_PHONE
 
 
 def make_client(phone: str = "+7 (900) 123-45-67") -> Client:
@@ -22,7 +23,7 @@ def test_short_phone_is_rejected() -> None:
 
 def test_client_requires_phone() -> None:
     with pytest.raises(InvalidPhone):
-        Client(full_name="Без телефона", phone=None)
+        Client(full_name="Без телефона", phone="")
 
 
 def test_anonymize_clears_personal_data_and_keeps_id() -> None:
@@ -31,9 +32,13 @@ def test_anonymize_clears_personal_data_and_keeps_id() -> None:
     client.anonymize()
     assert client.is_anonymized
     assert client.id == client_id
-    assert client.phone is None
-    assert client.full_name == ""
+    assert client.phone == ANONYMIZED_PHONE == "+12345567889"
+    assert client.full_name == ANONYMIZED_FULL_NAME == "Иван Иванов"
+    assert client.email is None
+    assert client.socials == {}
+    assert client.reason_for_visit is None
     assert client.health_notes is None
+    assert client.internal_notes is None
 
 
 def test_anonymized_client_cannot_be_edited() -> None:

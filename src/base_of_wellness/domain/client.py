@@ -2,14 +2,17 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from base_of_wellness.domain.base import Entity, utcnow
-from base_of_wellness.domain.errors import ClientAnonymized, InvalidPhone
+from base_of_wellness.domain.errors import ClientAnonymized
 from base_of_wellness.domain.phone import normalize_phone
+
+ANONYMIZED_FULL_NAME = "Иван Иванов"
+ANONYMIZED_PHONE = "+12345567889"
 
 
 @dataclass(kw_only=True)
 class Client(Entity):
     full_name: str
-    phone: str | None
+    phone: str
     email: str | None = None
     socials: dict[str, str] = field(default_factory=dict)
     reason_for_visit: str | None = None
@@ -20,8 +23,6 @@ class Client(Entity):
     def __post_init__(self) -> None:
         if self.is_anonymized:
             return
-        if self.phone is None:
-            raise InvalidPhone("Телефон клиента обязателен")
         self.phone = normalize_phone(self.phone)
 
     @property
@@ -36,8 +37,8 @@ class Client(Entity):
     def anonymize(self, at: datetime | None = None) -> None:
         self._ensure_not_anonymized()
         self.anonymized_at = at or utcnow()
-        self.full_name = ""
-        self.phone = None
+        self.full_name = ANONYMIZED_FULL_NAME
+        self.phone = ANONYMIZED_PHONE
         self.email = None
         self.socials = {}
         self.reason_for_visit = None

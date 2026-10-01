@@ -33,6 +33,17 @@ def test_percent_above_hundred_is_rejected() -> None:
         apply_discount(150_00, DiscountType.PERCENT, 101)
 
 
+@pytest.mark.parametrize("discount_type", [DiscountType.AMOUNT, DiscountType.PERCENT])
+@pytest.mark.parametrize("value", [0, -1])
+def test_non_positive_discount_is_rejected(discount_type: DiscountType, value: int) -> None:
+    with pytest.raises(InvalidDiscount):
+        apply_discount(150_00, discount_type, value)
+
+
+def test_zero_price_is_allowed() -> None:
+    assert apply_discount(0) == 0
+
+
 def test_negative_price_is_rejected() -> None:
     with pytest.raises(InvalidPrice):
         apply_discount(-1)
