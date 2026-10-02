@@ -19,8 +19,6 @@
 1. Генерация слотов из `ScheduleRule` и `ScheduleException` (ADR-0001, ADR-0002,
    ADR-0023).
 2. Связующие `SpecialistService` и `RoomSpecialist` и правила на них (`rules.md`).
-3. Тесты на `ScheduleRule`, `ScheduleException`, `Visit`, `Room`, `Service`,
-   `Specialist`, `Operator`.
 
 ## Ждёт решения владельца
 
