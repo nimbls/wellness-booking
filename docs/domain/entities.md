@@ -70,8 +70,8 @@
 | `specialist_id` | FK Specialist | да | | ADR-0002 |
 | `service_id` | FK Service | да | | ADR-0006 |
 | `weekday` | int 0–6 | да | день недели | ADR-0002 |
-| `start_time` | time | да | начало занятия | ADR-0002 |
-| `end_time` | time | да | окончание занятия | ADR-0002 |
+| `start_time` | time | да | начало занятия, местное время центра | ADR-0002, ADR-0029 |
+| `end_time` | time | да | окончание занятия, местное время центра | ADR-0002, ADR-0029 |
 | `capacity` | int | да | сколько человек за раз | ADR-0001 |
 | `valid_from` | date | да | с какой даты правило действует | ADR-0002 |
 | `valid_until` | date | нет | по какую дату действует | ADR-0002 |
@@ -100,8 +100,8 @@
 | `room_id` | FK Room | да | | ADR-0001 |
 | `specialist_id` | FK Specialist | да | | ADR-0001 |
 | `service_id` | FK Service | да | | ADR-0006 |
-| `starts_at` | datetime | да | | ADR-0001 |
-| `ends_at` | datetime | да | | ADR-0001 |
+| `starts_at` | datetime | да | с часовым поясом | ADR-0001, ADR-0029 |
+| `ends_at` | datetime | да | с часовым поясом | ADR-0001, ADR-0029 |
 | `capacity` | int | да | вместимость | ADR-0001 |
 | `status` | enum | да | `active` \| `cancelled` | ADR-0007 |
 
