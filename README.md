@@ -18,6 +18,13 @@ uv run mypy .
 
 Те же проверки выполняет CI на каждый push в `master` и pull request.
 
+После клонирования один раз включи git-хуки репозитория — они запрещают прямой push
+в `master`:
+
+```
+git config core.hooksPath .githooks
+```
+
 ## С чего начать
 
 - `docs/status.md` — что сейчас в работе и что дальше.
