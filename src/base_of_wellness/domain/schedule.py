@@ -1,5 +1,6 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta, tzinfo
 from uuid import UUID
 
 from base_of_wellness.domain.base import Entity, utcnow
@@ -103,3 +104,47 @@ class Slot(Entity):
             raise SlotNotBookable("Клиент может записаться только на будущее занятие")
         if occupied >= self.capacity:
             raise CapacityExceeded(f"Слот {self.id} заполнен: мест {self.capacity}")
+
+
+def generate_slots(
+    *,
+    rules: Iterable[ScheduleRule],
+    exceptions: Iterable[ScheduleException],
+    existing: Iterable[Slot],
+    date_from: date,
+    date_to: date,
+    tz: tzinfo,
+) -> list[Slot]:
+    if date_to < date_from:
+        raise InvalidSchedule("Дата окончания периода раньше даты начала")
+    active_rules = [rule for rule in rules if not rule.is_deleted]
+    active_exceptions = [exc for exc in exceptions if not exc.is_deleted]
+    generated = {
+        (slot.schedule_rule_id, slot.starts_at.astimezone(tz).date())
+        for slot in existing
+        if slot.schedule_rule_id is not None
+    }
+    slots: list[Slot] = []
+    day = date_from
+    while day <= date_to:
+        for rule in active_rules:
+            if not rule.covers(day) or (rule.id, day) in generated:
+                continue
+            if any(
+                exc.blocks(day=day, specialist_id=rule.specialist_id, room_id=rule.room_id)
+                for exc in active_exceptions
+            ):
+                continue
+            slots.append(
+                Slot(
+                    room_id=rule.room_id,
+                    specialist_id=rule.specialist_id,
+                    service_id=rule.service_id,
+                    starts_at=datetime.combine(day, rule.start_time, tzinfo=tz),
+                    ends_at=datetime.combine(day, rule.end_time, tzinfo=tz),
+                    capacity=rule.capacity,
+                    schedule_rule_id=rule.id,
+                )
+            )
+        day += timedelta(days=1)
+    return slots

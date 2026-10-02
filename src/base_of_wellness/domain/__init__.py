@@ -36,7 +36,12 @@ from base_of_wellness.domain.payment import (
 )
 from base_of_wellness.domain.phone import normalize_phone
 from base_of_wellness.domain.rejection import Rejection
-from base_of_wellness.domain.schedule import ScheduleException, ScheduleRule, Slot
+from base_of_wellness.domain.schedule import (
+    ScheduleException,
+    ScheduleRule,
+    Slot,
+    generate_slots,
+)
 from base_of_wellness.domain.staff import Operator, Specialist
 from base_of_wellness.domain.visit import Visit
 
@@ -79,6 +84,7 @@ __all__ = [
     "apply_discount",
     "ensure_refund_allowed",
     "ensure_stage_allowed",
+    "generate_slots",
     "new_id",
     "normalize_phone",
     "paid_total",

@@ -7,18 +7,18 @@
 
 ## Где мы
 
-Этап 0 «Фундамент» закрыт: репозиторий на GitHub, CI зелёный. Начинается этап 1
+Этап 0 «Фундамент» закрыт: репозиторий на GitHub, CI зелёный. Идёт этап 1
 «Домен по документам».
 
 ## В работе
 
-Ничего.
+Генерация слотов из `ScheduleRule` и `ScheduleException` — ветка
+`feat/slot-generation`, ждёт PR (ADR-0029, ADR-0030).
 
 ## Следующее
 
-1. Генерация слотов из `ScheduleRule` и `ScheduleException` (ADR-0001, ADR-0002,
-   ADR-0023).
-2. Связующие `SpecialistService` и `RoomSpecialist` и правила на них (`rules.md`).
+1. Связующие `SpecialistService` и `RoomSpecialist` и правила на них (`rules.md`).
+   Вместе с ними — проверка услуги слота по `SpecialistService` в `generate_slots`.
 
 ## Ждёт решения владельца
 
