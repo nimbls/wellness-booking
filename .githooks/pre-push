@@ -1,0 +1,14 @@
+#!/bin/sh
+# Запрещает прямой push в master: изменения попадают туда только через pull request.
+# Серверная защита ветки на текущем тарифе GitHub не работает (docs/operations.md).
+
+protected="refs/heads/master"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    if [ "$remote_ref" = "$protected" ]; then
+        echo "pre-push: прямой push в master запрещён. Создай ветку и открой pull request." >&2
+        exit 1
+    fi
+done
+
+exit 0
