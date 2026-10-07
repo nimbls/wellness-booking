@@ -8,6 +8,7 @@ dependencies = [
     "asyncpg>=0.29",
     "fastapi>=0.142",
     "sqlalchemy[asyncio]>=2.0",
+    "tzdata>=2026.5",
     "uvicorn>=0.54",
 ]
 
