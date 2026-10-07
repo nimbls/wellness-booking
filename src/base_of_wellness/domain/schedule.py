@@ -11,6 +11,11 @@ from base_of_wellness.domain.errors import (
     InvalidTransition,
     SlotNotBookable,
 )
+from base_of_wellness.domain.staff import (
+    RoomSpecialist,
+    SpecialistService,
+    is_assignment_allowed,
+)
 
 MONDAY = 0
 SUNDAY = 6
@@ -111,13 +116,28 @@ def generate_slots(
     rules: Iterable[ScheduleRule],
     exceptions: Iterable[ScheduleException],
     existing: Iterable[Slot],
+    specialist_services: Iterable[SpecialistService],
+    room_specialists: Iterable[RoomSpecialist],
     date_from: date,
     date_to: date,
     tz: tzinfo,
 ) -> list[Slot]:
     if date_to < date_from:
         raise InvalidSchedule("Дата окончания периода раньше даты начала")
-    active_rules = [rule for rule in rules if not rule.is_deleted]
+    specialist_services = list(specialist_services)
+    room_specialists = list(room_specialists)
+    active_rules = [
+        rule
+        for rule in rules
+        if not rule.is_deleted
+        and is_assignment_allowed(
+            specialist_id=rule.specialist_id,
+            service_id=rule.service_id,
+            room_id=rule.room_id,
+            specialist_services=specialist_services,
+            room_specialists=room_specialists,
+        )
+    ]
     active_exceptions = [exc for exc in exceptions if not exc.is_deleted]
     generated = {
         (slot.schedule_rule_id, slot.starts_at.astimezone(tz).date())

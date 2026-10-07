@@ -42,7 +42,13 @@ from base_of_wellness.domain.schedule import (
     Slot,
     generate_slots,
 )
-from base_of_wellness.domain.staff import Operator, Specialist
+from base_of_wellness.domain.staff import (
+    Operator,
+    RoomSpecialist,
+    Specialist,
+    SpecialistService,
+    is_assignment_allowed,
+)
 from base_of_wellness.domain.visit import Visit
 
 __all__ = [
@@ -73,6 +79,7 @@ __all__ = [
     "Rejection",
     "RejectionKind",
     "Room",
+    "RoomSpecialist",
     "ScheduleException",
     "ScheduleRule",
     "Service",
@@ -80,11 +87,13 @@ __all__ = [
     "SlotNotBookable",
     "SlotStatus",
     "Specialist",
+    "SpecialistService",
     "Visit",
     "apply_discount",
     "ensure_refund_allowed",
     "ensure_stage_allowed",
     "generate_slots",
+    "is_assignment_allowed",
     "new_id",
     "normalize_phone",
     "paid_total",
