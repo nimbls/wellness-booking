@@ -900,6 +900,7 @@
             "required": true,
             "schema": {
               "type": "string",
+              "maxLength": 32,
               "title": "Phone"
             }
           }
@@ -1254,7 +1255,8 @@
           "price_amount": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 10000000000.0
               },
               {
                 "type": "null"
@@ -1275,7 +1277,8 @@
           "discount_value": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 10000000000.0
               },
               {
                 "type": "null"
@@ -1753,7 +1756,8 @@
           "discount_value": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 10000000000.0
               },
               {
                 "type": "null"
@@ -1894,16 +1898,19 @@
         "properties": {
           "phone": {
             "type": "string",
+            "maxLength": 32,
             "title": "Phone"
           },
           "full_name": {
             "type": "string",
+            "maxLength": 200,
             "title": "Full Name"
           },
           "email": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 254
               },
               {
                 "type": "null"
@@ -1915,9 +1922,14 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 200
                 },
-                "type": "object"
+                "propertyNames": {
+                  "maxLength": 50
+                },
+                "type": "object",
+                "maxProperties": 10
               },
               {
                 "type": "null"
@@ -1928,7 +1940,8 @@
           "reason_for_visit": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 4000
               },
               {
                 "type": "null"
@@ -1939,7 +1952,8 @@
           "health_notes": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 4000
               },
               {
                 "type": "null"
@@ -1986,7 +2000,8 @@
           "comment": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 4000
               },
               {
                 "type": "null"
@@ -2110,6 +2125,7 @@
           },
           "amount": {
             "type": "integer",
+            "maximum": 10000000000.0,
             "title": "Amount"
           },
           "paid_at": {
@@ -2224,6 +2240,7 @@
         "properties": {
           "price_amount": {
             "type": "integer",
+            "maximum": 10000000000.0,
             "title": "Price Amount"
           }
         },
@@ -2238,6 +2255,7 @@
         "properties": {
           "reason": {
             "type": "string",
+            "maxLength": 4000,
             "title": "Reason"
           }
         },
@@ -2698,6 +2716,7 @@
           },
           "capacity": {
             "type": "integer",
+            "maximum": 1000.0,
             "title": "Capacity"
           }
         },

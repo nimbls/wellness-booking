@@ -15,11 +15,16 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from base_of_wellness import application
-from base_of_wellness.adapters.db import SqlUnitOfWork
+from base_of_wellness.adapters.db import SqlAccessLog, SqlUnitOfWork
 from base_of_wellness.application import Conflict, NotFound
 from base_of_wellness.domain import DomainError, InquiryStatus, utcnow
 from base_of_wellness.ports import UnitOfWork
 from base_of_wellness_api import config
+from base_of_wellness_api.access_log import (
+    AccessLog,
+    access_log_middleware,
+    remember_operator,
+)
 from base_of_wellness_api.schemas import (
     AlertsOut,
     BookingDetailsOut,
@@ -65,13 +70,17 @@ def create_app(
     uow_factory: Callable[[], UnitOfWork],
     operator_tokens: Mapping[str, UUID],
     tz: tzinfo,
+    access_log: AccessLog,
+    docs: bool = False,
     lifespan: Lifespan | None = None,
 ) -> FastAPI:
     """Собирает приложение. `uow_factory` вызывается на каждый запрос: единица работы
-    не делится между запросами (ADR-0042)."""
+    не делится между запросами (ADR-0042). Описание API (`/docs`, `/openapi.json`)
+    открыто только с `docs` — в работе схему API посторонним не показываем (ADR-0051)."""
     bearer = HTTPBearer(auto_error=False)
 
     def current_operator(
+        request: Request,
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ) -> UUID:
         if credentials is None:
@@ -84,6 +93,7 @@ def create_app(
                 found = operator_id
         if found is None:
             raise Unauthorized("Нужен действующий токен оператора")
+        remember_operator(request, found)
         return found
 
     Operator = Annotated[UUID, Depends(current_operator)]
@@ -257,7 +267,7 @@ def create_app(
         return PaymentOut.model_validate(payment)
 
     @router.get("/clients")
-    async def find_client(uow: Uow, phone: Annotated[str, Query()]) -> ClientOut:
+    async def find_client(uow: Uow, phone: Annotated[str, Query(max_length=32)]) -> ClientOut:
         client = await application.find_client_by_phone(uow, phone=phone)
         return ClientOut.model_validate(client)
 
@@ -281,13 +291,20 @@ def create_app(
         client = await application.anonymize_client(uow, client_id=client_id)
         return ClientOut.model_validate(client)
 
-    app = FastAPI(title="База здоровья — API операторов", lifespan=lifespan)
+    app = FastAPI(
+        title="База здоровья — API операторов",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if docs else None,
+    )
     app.include_router(router)
+    app.middleware("http")(access_log_middleware(access_log))
     _add_error_handlers(app)
     return app
 
 
-def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
+def create_app_from_env(env: Mapping[str, str] | None = None, *, docs: bool = False) -> FastAPI:
     """Точка сборки: PostgreSQL и настройки из окружения (ADR-0042, ADR-0046)."""
     env = os.environ if env is None else env
     engine = create_async_engine(config.database_url(env))
@@ -302,6 +319,8 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
         uow_factory=lambda: SqlUnitOfWork(session_factory),
         operator_tokens=config.operator_tokens(env),
         tz=config.timezone(env),
+        access_log=SqlAccessLog(session_factory),
+        docs=docs,
         lifespan=lifespan,
     )
 

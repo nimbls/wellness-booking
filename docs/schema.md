@@ -146,6 +146,23 @@ ADR-0041.
 - `UNIQUE (inquiry_id) WHERE deleted_at IS NULL` и
   `UNIQUE (booking_id) WHERE deleted_at IS NULL` (ADR-0041).
 
+### access_log_entries
+
+Журнал доступа операторов (ADR-0051). Исключение из общих соглашений: только `id` без
+`created_at`, `updated_at` и `deleted_at`, записи не меняются, а через год удаляются
+физически командой `purge-access-log`.
+
+| Колонка | Тип | NULL |
+|---|---|---|
+| `at` | timestamptz | нет |
+| `operator_id` | uuid, FK `operators` | нет |
+| `method`, `path` | text | нет |
+| `query` | text | да |
+| `status_code` | smallint | нет |
+| `ip`, `user_agent` | text | да |
+
+- Индексы: `(at)` — для очистки, `(operator_id, at)` — разбор действий оператора.
+
 ## Не в БД
 
 - Итог брони, оплаченное и статус оплаты — считаются (ADR-0011, ADR-0012).

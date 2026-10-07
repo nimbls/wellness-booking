@@ -1,9 +1,14 @@
-"""Тела запросов и ответов. Суммы — целые копейки (ADR-0040), время — с поясом."""
+"""Тела запросов и ответов. Суммы — целые копейки (ADR-0040), время — с поясом.
+
+Поля запросов ограничены по длине и величине (ADR-0051): мусор не попадает в БД, а
+слишком большие числа не доходят до переполнения столбцов.
+"""
 
 from datetime import date, datetime
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from base_of_wellness.domain import (
     BookingStatus,
@@ -15,6 +20,18 @@ from base_of_wellness.domain import (
     RejectionKind,
     SlotStatus,
 )
+
+MAX_AMOUNT = 10_000_000_000  # 100 млн ₽ в копейках
+MAX_CAPACITY = 1000
+MAX_SOCIALS = 10
+
+Phone = Annotated[str, Field(max_length=32)]
+Name = Annotated[str, Field(max_length=200)]
+Email = Annotated[str, Field(max_length=254)]
+Note = Annotated[str, Field(max_length=4000)]
+SocialKey = Annotated[str, Field(max_length=50)]
+SocialValue = Annotated[str, Field(max_length=200)]
+Amount = Annotated[int, Field(le=MAX_AMOUNT)]
 
 
 class Request(BaseModel):
@@ -30,46 +47,46 @@ class Response(BaseModel):
 
 
 class InquiryIn(Request):
-    phone: str
-    full_name: str
-    email: str | None = None
-    socials: dict[str, str] | None = None
-    reason_for_visit: str | None = None
-    health_notes: str | None = None
+    phone: Phone
+    full_name: Name
+    email: Email | None = None
+    socials: Annotated[dict[SocialKey, SocialValue], Field(max_length=MAX_SOCIALS)] | None = None
+    reason_for_visit: Note | None = None
+    health_notes: Note | None = None
     specialist_id: UUID | None = None
     room_id: UUID | None = None
     service_id: UUID | None = None
-    comment: str | None = None
+    comment: Note | None = None
 
 
 class ReasonIn(Request):
-    reason: str
+    reason: Note
 
 
 class BookingIn(Request):
     client_id: UUID
     slot_id: UUID
     inquiry_id: UUID | None = None
-    price_amount: int | None = None
+    price_amount: Amount | None = None
     discount_type: DiscountType | None = None
-    discount_value: int | None = None
+    discount_value: Amount | None = None
 
 
 class PriceIn(Request):
-    price_amount: int
+    price_amount: Amount
 
 
 class DiscountIn(Request):
     """Оба поля `null` — снять скидку (ADR-0038)."""
 
     discount_type: DiscountType | None
-    discount_value: int | None
+    discount_value: Amount | None
 
 
 class PaymentIn(Request):
     stage: PaymentStage
     method: PaymentMethod
-    amount: int
+    amount: Amount
     paid_at: AwareDatetime | None = None
 
 
@@ -79,7 +96,7 @@ class SlotIn(Request):
     service_id: UUID
     starts_at: AwareDatetime
     ends_at: AwareDatetime
-    capacity: int
+    capacity: Annotated[int, Field(le=MAX_CAPACITY)]
 
 
 class RoomOut(Response):

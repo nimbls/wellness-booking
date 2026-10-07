@@ -60,6 +60,7 @@ adapters/db/
   tables.py        модели SQLAlchemy по schema.md, naming_convention
   repositories.py  репозитории портов: запросы Core, доменные объекты наружу
   unit_of_work.py  SqlUnitOfWork(async_sessionmaker)
+  access_log.py    журнал доступа операторов, своя транзакция (ADR-0051)
   migrations/      Alembic; alembic.ini — в корне репозитория
 ```
 
