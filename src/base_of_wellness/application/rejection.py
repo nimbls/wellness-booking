@@ -36,3 +36,36 @@ async def mark_no_show(
         await uow.rejections.add(rejection)
         await uow.commit()
     return rejection
+
+
+async def reject_inquiry(
+    uow: UnitOfWork,
+    *,
+    operator_id: UUID,
+    inquiry_id: UUID,
+    reason: str,
+    now: datetime | None = None,
+) -> Rejection:
+    """Оператор отказывает по заявке: создаётся отказ `inquiry_rejected`, заявка
+    переходит в `rejected`.
+
+    ADR-0005, ADR-0008.
+    """
+    now = now or utcnow()
+    async with uow:
+        inquiry = await uow.inquiries.get_for_update(inquiry_id)
+        if inquiry is None:
+            raise NotFound(f"Заявка {inquiry_id} не найдена")
+        inquiry.mark_rejected(now)
+        rejection = Rejection(
+            kind=RejectionKind.INQUIRY_REJECTED,
+            inquiry_id=inquiry_id,
+            reason=reason,
+            created_by_operator_id=operator_id,
+            created_at=now,
+            updated_at=now,
+        )
+        await uow.inquiries.update(inquiry)
+        await uow.rejections.add(rejection)
+        await uow.commit()
+    return rejection
