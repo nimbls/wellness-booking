@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -35,6 +36,10 @@ class ServiceRepository(Protocol):
 
 class InquiryRepository(Protocol):
     async def get_for_update(self, inquiry_id: UUID) -> Inquiry | None: ...
+
+    async def list_new_for_update(self, *, created_before: datetime) -> list[Inquiry]:
+        """Заявки в статусе `new`, созданные не позже `created_before`."""
+        ...
 
     async def update(self, inquiry: Inquiry) -> None: ...
 

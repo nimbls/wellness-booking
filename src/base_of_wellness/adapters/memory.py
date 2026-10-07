@@ -1,5 +1,6 @@
 from copy import deepcopy
 from dataclasses import dataclass, field
+from datetime import datetime
 from types import TracebackType
 from typing import Self
 from uuid import UUID
@@ -10,6 +11,7 @@ from base_of_wellness.domain import (
     Client,
     Entity,
     Inquiry,
+    InquiryStatus,
     Rejection,
     Service,
     Slot,
@@ -100,6 +102,15 @@ class MemoryInquiryRepository:
 
     async def get_for_update(self, inquiry_id: UUID) -> Inquiry | None:
         return _alive(self._items, inquiry_id)
+
+    async def list_new_for_update(self, *, created_before: datetime) -> list[Inquiry]:
+        return [
+            inquiry
+            for inquiry in self._items.values()
+            if inquiry.status is InquiryStatus.NEW
+            and inquiry.created_at <= created_before
+            and not inquiry.is_deleted
+        ]
 
     async def update(self, inquiry: Inquiry) -> None:
         self._items[inquiry.id] = inquiry
