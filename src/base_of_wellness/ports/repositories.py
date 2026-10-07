@@ -35,6 +35,12 @@ class SlotRepository(Protocol):
         включая удалённые: они тоже занимают ключ «правило + дата» (ADR-0030, ADR-0041)."""
         ...
 
+    async def list_starting_between(
+        self, *, starts_from: datetime, starts_before: datetime
+    ) -> list[Slot]:
+        """Слоты в любом статусе с `starts_from <= starts_at < starts_before`."""
+        ...
+
 
 class ScheduleRuleRepository(Protocol):
     async def list_valid_between(self, *, date_from: date, date_to: date) -> list[ScheduleRule]:
@@ -57,6 +63,8 @@ class RoomSpecialistRepository(Protocol):
 
 
 class BookingRepository(Protocol):
+    async def get(self, booking_id: UUID) -> Booking | None: ...
+
     async def get_for_update(self, booking_id: UUID) -> Booking | None: ...
 
     async def add(self, booking: Booking) -> None: ...

@@ -1,9 +1,18 @@
+from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
 from base_of_wellness.application.errors import NotFound
-from base_of_wellness.domain import Booking, DiscountType, utcnow
+from base_of_wellness.domain import Booking, DiscountType, Payment, utcnow
 from base_of_wellness.ports import UnitOfWork
+
+
+@dataclass(frozen=True, kw_only=True)
+class BookingDetails:
+    """Бронь вместе с её платежами и возвратами."""
+
+    booking: Booking
+    payments: list[Payment]
 
 
 async def book_slot(
@@ -130,3 +139,16 @@ async def cancel_booking_by_client(
         await uow.bookings.update(booking)
         await uow.commit()
     return booking
+
+
+async def get_booking(uow: UnitOfWork, *, booking_id: UUID) -> BookingDetails:
+    """Оператор смотрит бронь и платежи по ней. Ничего не меняет."""
+    async with uow:
+        booking = await uow.bookings.get(booking_id)
+        if booking is None:
+            raise NotFound(f"Бронь {booking_id} не найдена")
+        payments = await uow.payments.list_by_booking(booking_id)
+    return BookingDetails(
+        booking=booking,
+        payments=sorted(payments, key=lambda payment: (payment.paid_at, payment.id)),
+    )

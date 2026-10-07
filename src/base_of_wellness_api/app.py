@@ -1,0 +1,242 @@
+"""HTTP API для операторов над сценариями `base_of_wellness.application` (ADR-0044, ADR-0046)."""
+
+import os
+import secrets
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from datetime import date, datetime, time, timedelta, tzinfo
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, FastAPI, Query, Request, status
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from base_of_wellness import application
+from base_of_wellness.adapters.db import SqlUnitOfWork
+from base_of_wellness.application import Conflict, NotFound
+from base_of_wellness.domain import DomainError
+from base_of_wellness.ports import UnitOfWork
+from base_of_wellness_api import config
+from base_of_wellness_api.schemas import (
+    BookingDetailsOut,
+    BookingIn,
+    BookingOut,
+    ClientOut,
+    DiscountIn,
+    ErrorOut,
+    InquiryIn,
+    InquiryOut,
+    PaymentIn,
+    PaymentOut,
+    PriceIn,
+    ReasonIn,
+    RejectionOut,
+    SlotIn,
+    SlotOut,
+    VisitOut,
+)
+
+PREFIX = "/api/v1"
+
+type Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
+type ExceptionHandler = Callable[[Request, Exception], Awaitable[JSONResponse]]
+
+
+class InvalidPeriod(DomainError):
+    pass
+
+
+class Unauthorized(Exception):
+    """Нет токена оператора или он не из конфигурации."""
+
+
+def create_app(
+    *,
+    uow_factory: Callable[[], UnitOfWork],
+    operator_tokens: Mapping[str, UUID],
+    tz: tzinfo,
+    lifespan: Lifespan | None = None,
+) -> FastAPI:
+    """Собирает приложение. `uow_factory` вызывается на каждый запрос: единица работы
+    не делится между запросами (ADR-0042)."""
+    bearer = HTTPBearer(auto_error=False)
+
+    def current_operator(
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    ) -> UUID:
+        if credentials is None:
+            raise Unauthorized("Нужен действующий токен оператора")
+        presented = credentials.credentials.encode()
+        found: UUID | None = None
+        # Сравниваются все токены, чтобы время ответа не выдавало совпавший префикс.
+        for token, operator_id in operator_tokens.items():
+            if secrets.compare_digest(presented, token.encode()):
+                found = operator_id
+        if found is None:
+            raise Unauthorized("Нужен действующий токен оператора")
+        return found
+
+    Operator = Annotated[UUID, Depends(current_operator)]
+    Uow = Annotated[UnitOfWork, Depends(uow_factory)]
+
+    router = APIRouter(prefix=PREFIX, dependencies=[Depends(current_operator)])
+
+    @router.post("/inquiries", status_code=status.HTTP_201_CREATED)
+    async def create_inquiry(body: InquiryIn, uow: Uow) -> InquiryOut:
+        inquiry = await application.create_inquiry(uow, **body.model_dump())
+        return InquiryOut.model_validate(inquiry)
+
+    @router.post("/inquiries/{inquiry_id}/rejection", status_code=status.HTTP_201_CREATED)
+    async def reject_inquiry(
+        inquiry_id: UUID, body: ReasonIn, uow: Uow, operator_id: Operator
+    ) -> RejectionOut:
+        rejection = await application.reject_inquiry(
+            uow, operator_id=operator_id, inquiry_id=inquiry_id, reason=body.reason
+        )
+        return RejectionOut.model_validate(rejection)
+
+    @router.get("/slots")
+    async def list_slots(
+        uow: Uow,
+        date_from: Annotated[date, Query()],
+        date_to: Annotated[date, Query()],
+    ) -> list[SlotOut]:
+        """Слоты, начинающиеся в местные даты центра с `date_from` по `date_to` включительно."""
+        if date_to < date_from:
+            raise InvalidPeriod("date_to раньше date_from")
+        slots = await application.list_slots(
+            uow,
+            starts_from=datetime.combine(date_from, time(), tz),
+            starts_before=datetime.combine(date_to + timedelta(days=1), time(), tz),
+        )
+        return [SlotOut.model_validate(slot) for slot in slots]
+
+    @router.post("/slots", status_code=status.HTTP_201_CREATED)
+    async def create_slot(body: SlotIn, uow: Uow) -> SlotOut:
+        slot = await application.create_slot(uow, **body.model_dump())
+        return SlotOut.model_validate(slot)
+
+    @router.post("/slots/{slot_id}/cancellation")
+    async def cancel_slot(slot_id: UUID, uow: Uow) -> SlotOut:
+        slot = await application.cancel_slot(uow, slot_id=slot_id)
+        return SlotOut.model_validate(slot)
+
+    @router.post("/bookings", status_code=status.HTTP_201_CREATED)
+    async def book_slot(body: BookingIn, uow: Uow, operator_id: Operator) -> BookingOut:
+        booking = await application.book_slot(uow, operator_id=operator_id, **body.model_dump())
+        return BookingOut.model_validate(booking)
+
+    @router.get("/bookings/{booking_id}")
+    async def get_booking(booking_id: UUID, uow: Uow) -> BookingDetailsOut:
+        details = await application.get_booking(uow, booking_id=booking_id)
+        return BookingDetailsOut.model_validate(
+            {
+                **BookingOut.model_validate(details.booking).model_dump(),
+                "payments": [PaymentOut.model_validate(p) for p in details.payments],
+            }
+        )
+
+    @router.put("/bookings/{booking_id}/price")
+    async def change_booking_price(
+        booking_id: UUID, body: PriceIn, uow: Uow, operator_id: Operator
+    ) -> BookingOut:
+        booking = await application.change_booking_price(
+            uow, operator_id=operator_id, booking_id=booking_id, price_amount=body.price_amount
+        )
+        return BookingOut.model_validate(booking)
+
+    @router.put("/bookings/{booking_id}/discount")
+    async def set_booking_discount(booking_id: UUID, body: DiscountIn, uow: Uow) -> BookingOut:
+        booking = await application.set_booking_discount(
+            uow, booking_id=booking_id, **body.model_dump()
+        )
+        return BookingOut.model_validate(booking)
+
+    @router.post("/bookings/{booking_id}/cancellation")
+    async def cancel_booking_by_client(booking_id: UUID, uow: Uow) -> BookingOut:
+        booking = await application.cancel_booking_by_client(uow, booking_id=booking_id)
+        return BookingOut.model_validate(booking)
+
+    @router.post("/bookings/{booking_id}/visit", status_code=status.HTTP_201_CREATED)
+    async def mark_visit(booking_id: UUID, uow: Uow, operator_id: Operator) -> VisitOut:
+        visit = await application.mark_visit(uow, operator_id=operator_id, booking_id=booking_id)
+        return VisitOut.model_validate(visit)
+
+    @router.post("/bookings/{booking_id}/no-show", status_code=status.HTTP_201_CREATED)
+    async def mark_no_show(
+        booking_id: UUID, body: ReasonIn, uow: Uow, operator_id: Operator
+    ) -> RejectionOut:
+        rejection = await application.mark_no_show(
+            uow, operator_id=operator_id, booking_id=booking_id, reason=body.reason
+        )
+        return RejectionOut.model_validate(rejection)
+
+    @router.post("/bookings/{booking_id}/payments", status_code=status.HTTP_201_CREATED)
+    async def accept_payment(
+        booking_id: UUID, body: PaymentIn, uow: Uow, operator_id: Operator
+    ) -> PaymentOut:
+        payment = await application.accept_payment(
+            uow, operator_id=operator_id, booking_id=booking_id, **body.model_dump()
+        )
+        return PaymentOut.model_validate(payment)
+
+    @router.post("/bookings/{booking_id}/refunds", status_code=status.HTTP_201_CREATED)
+    async def refund_payment(
+        booking_id: UUID, body: PaymentIn, uow: Uow, operator_id: Operator
+    ) -> PaymentOut:
+        payment = await application.refund_payment(
+            uow, operator_id=operator_id, booking_id=booking_id, **body.model_dump()
+        )
+        return PaymentOut.model_validate(payment)
+
+    @router.get("/clients")
+    async def find_client(uow: Uow, phone: Annotated[str, Query()]) -> ClientOut:
+        client = await application.find_client_by_phone(uow, phone=phone)
+        return ClientOut.model_validate(client)
+
+    @router.post("/clients/{client_id}/anonymization")
+    async def anonymize_client(client_id: UUID, uow: Uow) -> ClientOut:
+        client = await application.anonymize_client(uow, client_id=client_id)
+        return ClientOut.model_validate(client)
+
+    app = FastAPI(title="База здоровья — API операторов", lifespan=lifespan)
+    app.include_router(router)
+    _add_error_handlers(app)
+    return app
+
+
+def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
+    """Точка сборки: PostgreSQL и настройки из окружения (ADR-0042, ADR-0046)."""
+    env = os.environ if env is None else env
+    engine = create_async_engine(config.database_url(env))
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        await engine.dispose()
+
+    return create_app(
+        uow_factory=lambda: SqlUnitOfWork(session_factory),
+        operator_tokens=config.operator_tokens(env),
+        tz=config.timezone(env),
+        lifespan=lifespan,
+    )
+
+
+def _add_error_handlers(app: FastAPI) -> None:
+    def handler(code: int, headers: dict[str, str] | None = None) -> ExceptionHandler:
+        async def respond(_: Request, error: Exception) -> JSONResponse:
+            body = ErrorOut(error=type(error).__name__, detail=str(error))
+            return JSONResponse(body.model_dump(), status_code=code, headers=headers)
+
+        return respond
+
+    app.add_exception_handler(
+        Unauthorized, handler(status.HTTP_401_UNAUTHORIZED, {"WWW-Authenticate": "Bearer"})
+    )
+    app.add_exception_handler(NotFound, handler(status.HTTP_404_NOT_FOUND))
+    app.add_exception_handler(Conflict, handler(status.HTTP_409_CONFLICT))
+    app.add_exception_handler(DomainError, handler(status.HTTP_422_UNPROCESSABLE_CONTENT))

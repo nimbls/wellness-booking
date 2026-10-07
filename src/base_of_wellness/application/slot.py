@@ -141,3 +141,18 @@ async def cancel_slot(
         await uow.slots.update(slot)
         await uow.commit()
     return slot
+
+
+async def list_slots(
+    uow: UnitOfWork,
+    *,
+    starts_from: datetime,
+    starts_before: datetime,
+) -> list[Slot]:
+    """Оператор смотрит расписание: слоты в любом статусе, начинающиеся в периоде
+    `[starts_from, starts_before)`, по времени начала. Ничего не меняет."""
+    async with uow:
+        slots = await uow.slots.list_starting_between(
+            starts_from=starts_from, starts_before=starts_before
+        )
+    return sorted(slots, key=lambda slot: (slot.starts_at, slot.id))

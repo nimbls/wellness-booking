@@ -41,6 +41,30 @@ DB_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/postgres uv run pyt
 git config core.hooksPath .githooks
 ```
 
+## Запуск API
+
+Нужны PostgreSQL с применёнными миграциями и переменные окружения (ADR-0046):
+
+```
+BOW_DATABASE_URL=postgresql+asyncpg://user:password@host:5432/db
+BOW_TIMEZONE=Europe/Moscow
+BOW_OPERATOR_TOKENS=<токен>:<operator_id>,<токен>:<operator_id>
+BOW_INQUIRY_PROCESSING_DAYS=<дни>    # только для mark-overdue
+```
+
+Токен — не короче 32 символов: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+`operator_id` — запись в таблице `operators`.
+
+```
+uv run alembic -x url="$BOW_DATABASE_URL" upgrade head
+uv run python -m base_of_wellness_api serve --host 0.0.0.0 --port 8000
+uv run python -m base_of_wellness_api generate-slots --days 28
+uv run python -m base_of_wellness_api mark-overdue
+```
+
+Эндпоинты — под `/api/v1`, описание — `/docs`. Запрос — с заголовком
+`Authorization: Bearer <токен>`.
+
 ## С чего начать
 
 - `docs/status.md` — что сейчас в работе и что дальше.
