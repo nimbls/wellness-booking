@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from base_of_wellness.domain.base import Entity
+from base_of_wellness.domain.errors import AssignmentNotAllowed
 from base_of_wellness.domain.phone import normalize_phone
 
 
@@ -58,3 +59,24 @@ def is_assignment_allowed(
         if not link.is_deleted
     )
     return provides_service and works_in_room
+
+
+def ensure_assignment_allowed(
+    *,
+    specialist_id: UUID,
+    service_id: UUID,
+    room_id: UUID,
+    specialist_services: Iterable[SpecialistService],
+    room_specialists: Iterable[RoomSpecialist],
+) -> None:
+    if not is_assignment_allowed(
+        specialist_id=specialist_id,
+        service_id=service_id,
+        room_id=room_id,
+        specialist_services=specialist_services,
+        room_specialists=room_specialists,
+    ):
+        raise AssignmentNotAllowed(
+            f"Специалист {specialist_id} не оказывает услугу {service_id} "
+            f"или не работает в зале {room_id}"
+        )

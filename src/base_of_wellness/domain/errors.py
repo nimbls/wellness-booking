@@ -42,6 +42,10 @@ class InvalidSchedule(DomainError):
     pass
 
 
+class AssignmentNotAllowed(DomainError):
+    pass
+
+
 class AlreadyDeleted(DomainError):
     pass
 

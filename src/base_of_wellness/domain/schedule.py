@@ -85,6 +85,8 @@ class Slot(Entity):
     schedule_rule_id: UUID | None = None
 
     def __post_init__(self) -> None:
+        if self.starts_at.tzinfo is None or self.ends_at.tzinfo is None:
+            raise InvalidSchedule("Время занятия задаётся с часовым поясом")
         if self.starts_at >= self.ends_at:
             raise InvalidSchedule("Начало занятия должно быть раньше окончания")
         if self.capacity < 1:

@@ -9,12 +9,18 @@ from base_of_wellness.application.errors import ApplicationError, NotFound
 from base_of_wellness.application.inquiry import create_inquiry, mark_overdue_inquiries
 from base_of_wellness.application.payment import accept_payment, refund_payment
 from base_of_wellness.application.rejection import mark_no_show, reject_inquiry
-from base_of_wellness.application.slot import cancel_slot
+from base_of_wellness.application.slot import (
+    SlotGeneration,
+    cancel_slot,
+    create_slot,
+    generate_slots,
+)
 from base_of_wellness.application.visit import mark_visit
 
 __all__ = [
     "ApplicationError",
     "NotFound",
+    "SlotGeneration",
     "accept_payment",
     "anonymize_client",
     "book_slot",
@@ -22,6 +28,8 @@ __all__ = [
     "cancel_slot",
     "change_booking_price",
     "create_inquiry",
+    "create_slot",
+    "generate_slots",
     "mark_no_show",
     "mark_overdue_inquiries",
     "mark_visit",

@@ -1,9 +1,125 @@
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta, tzinfo
 from uuid import UUID
 
+from base_of_wellness import domain
 from base_of_wellness.application.errors import NotFound
-from base_of_wellness.domain import BookingStatus, Slot, utcnow
+from base_of_wellness.domain import (
+    BookingStatus,
+    Slot,
+    ensure_assignment_allowed,
+    is_assignment_allowed,
+    utcnow,
+)
 from base_of_wellness.ports import UnitOfWork
+
+
+@dataclass(frozen=True, kw_only=True)
+class SlotGeneration:
+    """Итог генерации: новые слоты и правила, пропущенные из-за снятой связи (ADR-0031)."""
+
+    created: list[Slot]
+    skipped_rule_ids: list[UUID]
+
+
+async def generate_slots(
+    uow: UnitOfWork,
+    *,
+    date_to: date,
+    tz: tzinfo,
+    date_from: date | None = None,
+    now: datetime | None = None,
+) -> SlotGeneration:
+    """Система создаёт слоты из правил расписания на период по `date_to` включительно.
+
+    Команда для внешнего планировщика, идемпотентна: слот правила на дату создаётся один
+    раз (ADR-0023, ADR-0030). Пояс центра передаёт точка сборки из конфигурации
+    (ADR-0029). Без `date_from` период начинается с сегодняшней местной даты (ADR-0039).
+    """
+    now = now or utcnow()
+    date_from = date_from or now.astimezone(tz).date()
+    async with uow:
+        rules = await uow.schedule_rules.list_valid_between(date_from=date_from, date_to=date_to)
+        specialist_services = await uow.specialist_services.list()
+        room_specialists = await uow.room_specialists.list()
+        created = domain.generate_slots(
+            rules=rules,
+            exceptions=await uow.schedule_exceptions.list_overlapping(
+                date_from=date_from, date_to=date_to
+            ),
+            existing=await uow.slots.list_generated(
+                starts_from=datetime.combine(date_from, time.min, tzinfo=tz),
+                starts_before=datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=tz),
+            ),
+            specialist_services=specialist_services,
+            room_specialists=room_specialists,
+            date_from=date_from,
+            date_to=date_to,
+            tz=tz,
+        )
+        for slot in created:
+            slot.created_at = slot.updated_at = now
+            await uow.slots.add(slot)
+        await uow.commit()
+    skipped = [
+        rule.id
+        for rule in rules
+        if not is_assignment_allowed(
+            specialist_id=rule.specialist_id,
+            service_id=rule.service_id,
+            room_id=rule.room_id,
+            specialist_services=specialist_services,
+            room_specialists=room_specialists,
+        )
+    ]
+    return SlotGeneration(created=created, skipped_rule_ids=skipped)
+
+
+async def create_slot(
+    uow: UnitOfWork,
+    *,
+    room_id: UUID,
+    specialist_id: UUID,
+    service_id: UUID,
+    starts_at: datetime,
+    ends_at: datetime,
+    capacity: int,
+    now: datetime | None = None,
+) -> Slot:
+    """Оператор заводит слот вручную, вне правил расписания (ADR-0002).
+
+    Специалист должен оказывать услугу и работать в зале — та же проверка, что при
+    генерации (ADR-0031). Исключения расписания и прошедшее время не проверяются
+    (ADR-0039).
+    """
+    now = now or utcnow()
+    async with uow:
+        if await uow.rooms.get(room_id) is None:
+            raise NotFound(f"Зал {room_id} не найден")
+        if await uow.specialists.get(specialist_id) is None:
+            raise NotFound(f"Специалист {specialist_id} не найден")
+        if await uow.services.get(service_id) is None:
+            raise NotFound(f"Услуга {service_id} не найдена")
+        ensure_assignment_allowed(
+            specialist_id=specialist_id,
+            service_id=service_id,
+            room_id=room_id,
+            specialist_services=await uow.specialist_services.list(),
+            room_specialists=await uow.room_specialists.list(),
+        )
+        slot = Slot(
+            room_id=room_id,
+            specialist_id=specialist_id,
+            service_id=service_id,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            capacity=capacity,
+            created_at=now,
+            updated_at=now,
+        )
+        await uow.slots.add(slot)
+        await uow.commit()
+    return slot
 
 
 async def cancel_slot(
