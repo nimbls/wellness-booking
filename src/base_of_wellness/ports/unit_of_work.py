@@ -7,6 +7,7 @@ from base_of_wellness.ports.repositories import (
     InquiryRepository,
     ServiceRepository,
     SlotRepository,
+    VisitRepository,
 )
 
 
@@ -27,6 +28,9 @@ class UnitOfWork(Protocol):
 
     @property
     def inquiries(self) -> InquiryRepository: ...
+
+    @property
+    def visits(self) -> VisitRepository: ...
 
     async def __aenter__(self) -> Self: ...
 

@@ -12,6 +12,7 @@ from base_of_wellness.domain import (
     Inquiry,
     Service,
     Slot,
+    Visit,
 )
 
 
@@ -24,6 +25,7 @@ class MemoryStore:
     clients: dict[UUID, Client] = field(default_factory=dict)
     services: dict[UUID, Service] = field(default_factory=dict)
     inquiries: dict[UUID, Inquiry] = field(default_factory=dict)
+    visits: dict[UUID, Visit] = field(default_factory=dict)
 
 
 def _alive[T: Entity](items: dict[UUID, T], item_id: UUID) -> T | None:
@@ -45,7 +47,13 @@ class MemoryBookingRepository:
     def __init__(self, items: dict[UUID, Booking]) -> None:
         self._items = items
 
+    async def get_for_update(self, booking_id: UUID) -> Booking | None:
+        return _alive(self._items, booking_id)
+
     async def add(self, booking: Booking) -> None:
+        self._items[booking.id] = booking
+
+    async def update(self, booking: Booking) -> None:
         self._items[booking.id] = booking
 
     async def count_occupying(self, slot_id: UUID) -> int:
@@ -85,6 +93,14 @@ class MemoryInquiryRepository:
         self._items[inquiry.id] = inquiry
 
 
+class MemoryVisitRepository:
+    def __init__(self, items: dict[UUID, Visit]) -> None:
+        self._items = items
+
+    async def add(self, visit: Visit) -> None:
+        self._items[visit.id] = visit
+
+
 class MemoryUnitOfWork:
     """Сценарий работает с копией данных; commit() переносит копию в хранилище.
 
@@ -96,6 +112,7 @@ class MemoryUnitOfWork:
     clients: MemoryClientRepository
     services: MemoryServiceRepository
     inquiries: MemoryInquiryRepository
+    visits: MemoryVisitRepository
 
     def __init__(self, store: MemoryStore) -> None:
         self._store = store
@@ -127,3 +144,4 @@ class MemoryUnitOfWork:
         self.clients = MemoryClientRepository(self._work.clients)
         self.services = MemoryServiceRepository(self._work.services)
         self.inquiries = MemoryInquiryRepository(self._work.inquiries)
+        self.visits = MemoryVisitRepository(self._work.visits)
