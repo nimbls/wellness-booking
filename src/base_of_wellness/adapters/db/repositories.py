@@ -1,0 +1,285 @@
+"""Репозитории PostgreSQL. Возвращают доменные объекты, не строки ORM (ADR-0021).
+
+Запись выполняется сразу, без отслеживания изменений: следующий запрос той же
+транзакции её видит (ADR-0032).
+"""
+
+from dataclasses import fields
+from datetime import date, datetime
+from typing import Any, cast
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, Table, func, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from base_of_wellness.adapters.db.tables import (
+    BookingRow,
+    ClientRow,
+    EntityRow,
+    InquiryRow,
+    PaymentRow,
+    RejectionRow,
+    RoomRow,
+    RoomSpecialistRow,
+    ScheduleExceptionRow,
+    ScheduleRuleRow,
+    ServiceRow,
+    SlotRow,
+    SpecialistRow,
+    SpecialistServiceRow,
+    VisitRow,
+)
+from base_of_wellness.domain import (
+    OCCUPYING_STATUSES,
+    Booking,
+    Client,
+    Entity,
+    Inquiry,
+    InquiryStatus,
+    Payment,
+    Rejection,
+    Room,
+    RoomSpecialist,
+    ScheduleException,
+    ScheduleRule,
+    Service,
+    Slot,
+    Specialist,
+    SpecialistService,
+    Visit,
+)
+
+
+class _Rows[T: Entity]:
+    """Отображение сущности на строку таблицы: поля датакласса совпадают с колонками."""
+
+    def __init__(self, session: AsyncSession, row: type[EntityRow], entity: type[T]) -> None:
+        self._session = session
+        self._table = cast(Table, row.__table__)
+        self._entity = entity
+
+    def column(self, name: str) -> ColumnElement[Any]:
+        return self._table.c[name]
+
+    @property
+    def alive(self) -> ColumnElement[bool]:
+        return self.column("deleted_at").is_(None)
+
+    async def get(self, entity_id: UUID, *, for_update: bool = False) -> T | None:
+        found = await self.find(self.column("id") == entity_id, for_update=for_update)
+        return found[0] if found else None
+
+    async def find(
+        self,
+        *where: ColumnElement[bool],
+        for_update: bool = False,
+        with_deleted: bool = False,
+    ) -> list[T]:
+        query = select(self._table).where(*where)
+        if not with_deleted:
+            query = query.where(self.alive)
+        if for_update:
+            query = query.with_for_update()
+        query = query.order_by(self.column("created_at"), self.column("id"))
+        result = await self._session.execute(query)
+        return [self._entity(**row) for row in result.mappings()]
+
+    async def count(self, *where: ColumnElement[bool]) -> int:
+        query = select(func.count()).select_from(self._table).where(self.alive, *where)
+        return (await self._session.execute(query)).scalar_one()
+
+    async def add(self, entity: T) -> None:
+        await self._session.execute(insert(self._table).values(self._values(entity)))
+
+    async def update(self, entity: T) -> None:
+        values = self._values(entity)
+        del values["id"]
+        await self._session.execute(
+            update(self._table).where(self.column("id") == entity.id).values(values)
+        )
+
+    @staticmethod
+    def _values(entity: Entity) -> dict[str, Any]:
+        return {field.name: getattr(entity, field.name) for field in fields(entity)}
+
+
+class SqlSlotRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, SlotRow, Slot)
+
+    async def get_for_update(self, slot_id: UUID) -> Slot | None:
+        return await self._rows.get(slot_id, for_update=True)
+
+    async def add(self, slot: Slot) -> None:
+        await self._rows.add(slot)
+
+    async def update(self, slot: Slot) -> None:
+        await self._rows.update(slot)
+
+    async def list_generated(self, *, date_from: date, date_to: date) -> list[Slot]:
+        return await self._rows.find(
+            self._rows.column("local_date").between(date_from, date_to),
+            with_deleted=True,
+        )
+
+
+class SqlScheduleRuleRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, ScheduleRuleRow, ScheduleRule)
+
+    async def list_valid_between(self, *, date_from: date, date_to: date) -> list[ScheduleRule]:
+        valid_until = self._rows.column("valid_until")
+        return await self._rows.find(
+            self._rows.column("valid_from") <= date_to,
+            valid_until.is_(None) | (valid_until >= date_from),
+        )
+
+
+class SqlScheduleExceptionRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, ScheduleExceptionRow, ScheduleException)
+
+    async def list_overlapping(self, *, date_from: date, date_to: date) -> list[ScheduleException]:
+        return await self._rows.find(
+            self._rows.column("date_from") <= date_to,
+            self._rows.column("date_to") >= date_from,
+        )
+
+
+class SqlSpecialistServiceRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, SpecialistServiceRow, SpecialistService)
+
+    async def list(self) -> list[SpecialistService]:
+        return await self._rows.find()
+
+
+class SqlRoomSpecialistRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, RoomSpecialistRow, RoomSpecialist)
+
+    async def list(self) -> list[RoomSpecialist]:
+        return await self._rows.find()
+
+
+class SqlBookingRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, BookingRow, Booking)
+
+    async def get_for_update(self, booking_id: UUID) -> Booking | None:
+        return await self._rows.get(booking_id, for_update=True)
+
+    async def add(self, booking: Booking) -> None:
+        await self._rows.add(booking)
+
+    async def update(self, booking: Booking) -> None:
+        await self._rows.update(booking)
+
+    async def count_occupying(self, slot_id: UUID) -> int:
+        """Считать после блокировки слота в той же транзакции (ADR-0032)."""
+        return await self._rows.count(
+            self._rows.column("slot_id") == slot_id,
+            self._rows.column("status").in_(OCCUPYING_STATUSES),
+        )
+
+    async def list_for_update_by_slot(self, slot_id: UUID) -> list[Booking]:
+        return await self._rows.find(self._rows.column("slot_id") == slot_id, for_update=True)
+
+
+class SqlClientRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, ClientRow, Client)
+
+    async def get(self, client_id: UUID) -> Client | None:
+        return await self._rows.get(client_id)
+
+    async def get_for_update(self, client_id: UUID) -> Client | None:
+        return await self._rows.get(client_id, for_update=True)
+
+    async def get_by_phone(self, phone: str) -> Client | None:
+        found = await self._rows.find(
+            self._rows.column("phone") == phone,
+            self._rows.column("anonymized_at").is_(None),
+        )
+        return found[0] if found else None
+
+    async def add(self, client: Client) -> None:
+        await self._rows.add(client)
+
+    async def update(self, client: Client) -> None:
+        await self._rows.update(client)
+
+
+class SqlServiceRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, ServiceRow, Service)
+
+    async def get(self, service_id: UUID) -> Service | None:
+        return await self._rows.get(service_id)
+
+
+class SqlSpecialistRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, SpecialistRow, Specialist)
+
+    async def get(self, specialist_id: UUID) -> Specialist | None:
+        return await self._rows.get(specialist_id)
+
+
+class SqlRoomRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, RoomRow, Room)
+
+    async def get(self, room_id: UUID) -> Room | None:
+        return await self._rows.get(room_id)
+
+
+class SqlInquiryRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, InquiryRow, Inquiry)
+
+    async def get_for_update(self, inquiry_id: UUID) -> Inquiry | None:
+        return await self._rows.get(inquiry_id, for_update=True)
+
+    async def add(self, inquiry: Inquiry) -> None:
+        await self._rows.add(inquiry)
+
+    async def list_new_for_update(self, *, created_before: datetime) -> list[Inquiry]:
+        return await self._rows.find(
+            self._rows.column("status") == InquiryStatus.NEW,
+            self._rows.column("created_at") <= created_before,
+            for_update=True,
+        )
+
+    async def update(self, inquiry: Inquiry) -> None:
+        await self._rows.update(inquiry)
+
+
+class SqlVisitRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, VisitRow, Visit)
+
+    async def add(self, visit: Visit) -> None:
+        await self._rows.add(visit)
+
+    async def exists_for_booking(self, booking_id: UUID) -> bool:
+        return await self._rows.count(self._rows.column("booking_id") == booking_id) > 0
+
+
+class SqlRejectionRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, RejectionRow, Rejection)
+
+    async def add(self, rejection: Rejection) -> None:
+        await self._rows.add(rejection)
+
+
+class SqlPaymentRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, PaymentRow, Payment)
+
+    async def add(self, payment: Payment) -> None:
+        await self._rows.add(payment)
+
+    async def list_by_booking(self, booking_id: UUID) -> list[Payment]:
+        return await self._rows.find(self._rows.column("booking_id") == booking_id)
