@@ -2,6 +2,7 @@ from base_of_wellness.application.booking import (
     book_slot,
     cancel_booking_by_client,
     change_booking_price,
+    set_booking_discount,
 )
 from base_of_wellness.application.client import anonymize_client
 from base_of_wellness.application.errors import ApplicationError, NotFound
@@ -26,4 +27,5 @@ __all__ = [
     "mark_visit",
     "refund_payment",
     "reject_inquiry",
+    "set_booking_discount",
 ]
