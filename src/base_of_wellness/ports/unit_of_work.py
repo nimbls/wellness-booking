@@ -5,6 +5,7 @@ from base_of_wellness.ports.repositories import (
     BookingRepository,
     ClientRepository,
     InquiryRepository,
+    RejectionRepository,
     ServiceRepository,
     SlotRepository,
     VisitRepository,
@@ -31,6 +32,9 @@ class UnitOfWork(Protocol):
 
     @property
     def visits(self) -> VisitRepository: ...
+
+    @property
+    def rejections(self) -> RejectionRepository: ...
 
     async def __aenter__(self) -> Self: ...
 
