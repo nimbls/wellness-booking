@@ -6,8 +6,10 @@ from base_of_wellness.ports.repositories import (
     ClientRepository,
     InquiryRepository,
     RejectionRepository,
+    RoomRepository,
     ServiceRepository,
     SlotRepository,
+    SpecialistRepository,
     VisitRepository,
 )
 
@@ -26,6 +28,12 @@ class UnitOfWork(Protocol):
 
     @property
     def services(self) -> ServiceRepository: ...
+
+    @property
+    def specialists(self) -> SpecialistRepository: ...
+
+    @property
+    def rooms(self) -> RoomRepository: ...
 
     @property
     def inquiries(self) -> InquiryRepository: ...
