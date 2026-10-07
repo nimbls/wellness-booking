@@ -65,6 +65,9 @@ uow = SqlUnitOfWork(async_sessionmaker(engine, expire_on_commit=False))
 
 Миграции: `uv run alembic -x url=postgresql+asyncpg://... upgrade head`.
 
+Нарушение уникального индекса при гонке выходит из `SqlUnitOfWork` как `Conflict` из
+`application/errors.py` (ADR-0043).
+
 ## Транзакции
 
 Границей транзакции управляет сценарий в `application/` через порт единицы работы.
