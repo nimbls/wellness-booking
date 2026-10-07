@@ -46,6 +46,11 @@ class Client(Entity):
         self.internal_notes = None
         self.touch(self.anonymized_at)
 
+    def ensure_can_book(self) -> None:
+        """Обезличенного клиента не записывают на слоты (ADR-0034)."""
+        if self.is_anonymized:
+            raise ClientAnonymized(f"Клиент {self.id} обезличен, новые брони запрещены")
+
     def _ensure_not_anonymized(self) -> None:
         if self.is_anonymized:
             raise ClientAnonymized(f"Клиент {self.id} обезличен, изменения запрещены")

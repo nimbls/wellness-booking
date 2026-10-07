@@ -18,11 +18,16 @@ async def book_slot(
     discount_value: int | None = None,
     now: datetime | None = None,
 ) -> Booking:
-    """Оператор записывает клиента на слот, в том числе прошедший (ADR-0018, ADR-0019)."""
+    """Оператор записывает клиента на слот, в том числе прошедший (ADR-0018, ADR-0019).
+
+    Клиент брони может отличаться от клиента заявки (ADR-0035).
+    """
     now = now or utcnow()
     async with uow:
-        if await uow.clients.get(client_id) is None:
+        client = await uow.clients.get(client_id)
+        if client is None:
             raise NotFound(f"Клиент {client_id} не найден")
+        client.ensure_can_book()
         slot = await uow.slots.get_for_update(slot_id)
         if slot is None:
             raise NotFound(f"Слот {slot_id} не найден")
