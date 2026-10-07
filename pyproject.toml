@@ -3,7 +3,11 @@ name = "base-of-wellness-backend"
 version = "0.1.0"
 description = "Бэкенд-модуль автоматизации потока клиентов центра здоровья"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "alembic>=1.13",
+    "asyncpg>=0.29",
+    "sqlalchemy[asyncio]>=2.0",
+]
 
 [dependency-groups]
 dev = [

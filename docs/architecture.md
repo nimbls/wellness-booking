@@ -29,8 +29,9 @@ src/base_of_wellness/
 Сейчас реализованы `domain/`, `ports/`, `application/` (создание заявки, запись на
 слот, отмена брони клиентом, изменение суммы и скидки брони, отметка явки, отметка
 неявки, отказ по заявке, генерация слотов, ручной слот, отмена слота, простановка
-`overdue`, приём платежа и возврат, обезличивание клиента) и хранилище в памяти
-`adapters/memory.py` (ADR-0032, ADR-0039).
+`overdue`, приём платежа и возврат, обезличивание клиента), хранилище в памяти
+`adapters/memory.py` (ADR-0032, ADR-0039) и адаптер PostgreSQL `adapters/db/`
+(ADR-0042).
 
 Зависимости направлены внутрь: `adapters` → `ports` → `application` → `domain`.
 
@@ -44,7 +45,25 @@ src/base_of_wellness/
 
 ## Схема БД
 
-Согласованная схема — `docs/schema.md` (ADR-0040, ADR-0041). Адаптер БД — этап 3.
+Согласованная схема — `docs/schema.md` (ADR-0040, ADR-0041). Адаптер — `adapters/db/`
+(ADR-0042):
+
+```
+adapters/db/
+  tables.py        модели SQLAlchemy по schema.md, naming_convention
+  repositories.py  репозитории портов: запросы Core, доменные объекты наружу
+  unit_of_work.py  SqlUnitOfWork(async_sessionmaker)
+  migrations/      Alembic; alembic.ini — в корне репозитория
+```
+
+Точка сборки создаёт движок и фабрику сессий и передаёт фабрику в `SqlUnitOfWork`:
+
+```python
+engine = create_async_engine(url)
+uow = SqlUnitOfWork(async_sessionmaker(engine, expire_on_commit=False))
+```
+
+Миграции: `uv run alembic -x url=postgresql+asyncpg://... upgrade head`.
 
 ## Транзакции
 

@@ -16,7 +16,15 @@ uv run ruff format .
 uv run mypy .
 ```
 
-Те же проверки выполняет CI на каждый push в `master` и pull request.
+Те же проверки выполняет CI на каждый push в `master` и pull request; там же миграции
+применяются к PostgreSQL, сверяются с моделями и откатываются. Локально — с PostgreSQL
+в Docker:
+
+```
+docker run -d --rm --name bow-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
+uv run alembic -x url=postgresql+asyncpg://postgres:postgres@localhost:5432/postgres upgrade head
+uv run alembic -x url=postgresql+asyncpg://postgres:postgres@localhost:5432/postgres check
+```
 
 После клонирования один раз включи git-хуки репозитория — они запрещают прямой push
 в `master`:
