@@ -61,3 +61,25 @@ async def book_slot(
         await uow.bookings.add(booking)
         await uow.commit()
     return booking
+
+
+async def cancel_booking_by_client(
+    uow: UnitOfWork,
+    *,
+    booking_id: UUID,
+    now: datetime | None = None,
+) -> Booking:
+    """Клиент отменяет бронь: `active | needs_attention` → `cancelled_by_client`.
+
+    Перенос — это отмена плюс новая бронь (ADR-0013). Платежи по брони не трогаются,
+    возврат оформляется отдельно (ADR-0017).
+    """
+    now = now or utcnow()
+    async with uow:
+        booking = await uow.bookings.get_for_update(booking_id)
+        if booking is None:
+            raise NotFound(f"Бронь {booking_id} не найдена")
+        booking.cancel_by_client(now)
+        await uow.bookings.update(booking)
+        await uow.commit()
+    return booking
