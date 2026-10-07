@@ -57,6 +57,13 @@ class Booking(Entity):
     def occupies_slot(self) -> bool:
         return self.status in OCCUPYING_STATUSES
 
+    def is_unmarked(self, *, slot_ends_at: datetime, now: datetime) -> bool:
+        """Слот закончился, а явка или неявка не отмечены: бронь всё ещё `active` (ADR-0048).
+
+        Признак вычисляемый, статус брони он не меняет.
+        """
+        return self.status is BookingStatus.ACTIVE and slot_ends_at <= now
+
     def change_price(
         self,
         *,

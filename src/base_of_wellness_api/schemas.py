@@ -82,6 +82,58 @@ class SlotIn(Request):
     capacity: int
 
 
+class RoomOut(Response):
+    name: str
+    description: str | None
+
+
+class SpecialistOut(Response):
+    full_name: str
+    phone: str
+    public_bio: str | None
+
+
+class ServiceOut(Response):
+    name: str
+    description: str | None
+    price_amount: int
+
+
+class SpecialistServiceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    specialist_id: UUID
+    service_id: UUID
+
+
+class RoomSpecialistOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    room_id: UUID
+    specialist_id: UUID
+
+
+class CatalogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    rooms: list[RoomOut]
+    specialists: list[SpecialistOut]
+    services: list[ServiceOut]
+    specialist_services: list[SpecialistServiceOut]
+    room_specialists: list[RoomSpecialistOut]
+
+
+class ClientBriefOut(BaseModel):
+    """Клиент в списках: заявки, брони слота."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    full_name: str
+    phone: str
+    anonymized_at: datetime | None
+
+
 class ClientOut(Response):
     full_name: str
     phone: str
@@ -102,6 +154,10 @@ class InquiryOut(Response):
     status: InquiryStatus
 
 
+class InquiryEntryOut(InquiryOut):
+    client: ClientBriefOut | None
+
+
 class SlotOut(Response):
     room_id: UUID
     specialist_id: UUID
@@ -114,6 +170,14 @@ class SlotOut(Response):
     local_date: date | None
 
 
+class SlotSummaryOut(SlotOut):
+    """`occupied` — брони, занимающие места; `unmarked` — не отмеченные после конца слота."""
+
+    occupied: int
+    needs_attention: int
+    unmarked: int
+
+
 class BookingOut(Response):
     client_id: UUID
     slot_id: UUID
@@ -122,6 +186,7 @@ class BookingOut(Response):
     price_amount: int
     discount_type: DiscountType | None
     discount_value: int | None
+    total_amount: int
     created_by_operator_id: UUID
     price_changed_by_operator_id: UUID | None
     price_changed_at: datetime | None
@@ -139,6 +204,28 @@ class PaymentOut(Response):
 
 class BookingDetailsOut(BookingOut):
     payments: list[PaymentOut]
+
+
+class SlotBookingOut(BookingOut):
+    client: ClientBriefOut | None
+    unmarked: bool
+
+
+class SlotDetailsOut(SlotOut):
+    bookings: list[SlotBookingOut]
+
+
+class ClientBookingOut(BookingOut):
+    slot: SlotOut
+
+
+class AlertsOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    new_inquiries: int
+    overdue_inquiries: int
+    needs_attention_bookings: int
+    unmarked_bookings: int
 
 
 class VisitOut(Response):

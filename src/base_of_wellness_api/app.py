@@ -11,21 +11,26 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, FastAPI, Query, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from base_of_wellness import application
 from base_of_wellness.adapters.db import SqlUnitOfWork
 from base_of_wellness.application import Conflict, NotFound
-from base_of_wellness.domain import DomainError
+from base_of_wellness.domain import DomainError, InquiryStatus, utcnow
 from base_of_wellness.ports import UnitOfWork
 from base_of_wellness_api import config
 from base_of_wellness_api.schemas import (
+    AlertsOut,
     BookingDetailsOut,
     BookingIn,
     BookingOut,
+    CatalogOut,
+    ClientBookingOut,
     ClientOut,
     DiscountIn,
     ErrorOut,
+    InquiryEntryOut,
     InquiryIn,
     InquiryOut,
     PaymentIn,
@@ -33,8 +38,11 @@ from base_of_wellness_api.schemas import (
     PriceIn,
     ReasonIn,
     RejectionOut,
+    SlotBookingOut,
+    SlotDetailsOut,
     SlotIn,
     SlotOut,
+    SlotSummaryOut,
     VisitOut,
 )
 
@@ -97,21 +105,78 @@ def create_app(
         )
         return RejectionOut.model_validate(rejection)
 
+    @router.get("/inquiries")
+    async def list_inquiries(
+        uow: Uow,
+        status: Annotated[list[InquiryStatus] | None, Query()] = None,
+    ) -> list[InquiryEntryOut]:
+        """Заявки в статусах `status` (можно повторять), по умолчанию `new` и `overdue`."""
+        entries = await application.list_inquiries(
+            uow, statuses=set(status or (InquiryStatus.NEW, InquiryStatus.OVERDUE))
+        )
+        return [
+            InquiryEntryOut.model_validate(
+                _with(InquiryOut.model_validate(entry.inquiry), client=entry.client)
+            )
+            for entry in entries
+        ]
+
+    @router.get("/catalog")
+    async def get_catalog(uow: Uow) -> CatalogOut:
+        return CatalogOut.model_validate(await application.get_catalog(uow))
+
+    @router.get("/alerts")
+    async def get_alerts(uow: Uow) -> AlertsOut:
+        return AlertsOut.model_validate(await application.get_alerts(uow))
+
     @router.get("/slots")
     async def list_slots(
         uow: Uow,
         date_from: Annotated[date, Query()],
         date_to: Annotated[date, Query()],
-    ) -> list[SlotOut]:
-        """Слоты, начинающиеся в местные даты центра с `date_from` по `date_to` включительно."""
+        room_id: Annotated[UUID | None, Query()] = None,
+        specialist_id: Annotated[UUID | None, Query()] = None,
+    ) -> list[SlotSummaryOut]:
+        """Слоты, начинающиеся в местные даты центра с `date_from` по `date_to` включительно,
+        со счётчиками броней."""
         if date_to < date_from:
             raise InvalidPeriod("date_to раньше date_from")
-        slots = await application.list_slots(
+        summaries = await application.list_slots(
             uow,
             starts_from=datetime.combine(date_from, time(), tz),
             starts_before=datetime.combine(date_to + timedelta(days=1), time(), tz),
+            room_id=room_id,
+            specialist_id=specialist_id,
         )
-        return [SlotOut.model_validate(slot) for slot in slots]
+        return [
+            SlotSummaryOut.model_validate(
+                _with(
+                    SlotOut.model_validate(summary.slot),
+                    occupied=summary.occupied,
+                    needs_attention=summary.needs_attention,
+                    unmarked=summary.unmarked,
+                )
+            )
+            for summary in summaries
+        ]
+
+    @router.get("/slots/{slot_id}")
+    async def get_slot(slot_id: UUID, uow: Uow) -> SlotDetailsOut:
+        details = await application.get_slot(uow, slot_id=slot_id)
+        now = utcnow()
+        bookings = [
+            SlotBookingOut.model_validate(
+                _with(
+                    BookingOut.model_validate(booking),
+                    client=details.clients.get(booking.client_id),
+                    unmarked=booking.is_unmarked(slot_ends_at=details.slot.ends_at, now=now),
+                )
+            )
+            for booking in details.bookings
+        ]
+        return SlotDetailsOut.model_validate(
+            _with(SlotOut.model_validate(details.slot), bookings=bookings)
+        )
 
     @router.post("/slots", status_code=status.HTTP_201_CREATED)
     async def create_slot(body: SlotIn, uow: Uow) -> SlotOut:
@@ -132,10 +197,10 @@ def create_app(
     async def get_booking(booking_id: UUID, uow: Uow) -> BookingDetailsOut:
         details = await application.get_booking(uow, booking_id=booking_id)
         return BookingDetailsOut.model_validate(
-            {
-                **BookingOut.model_validate(details.booking).model_dump(),
-                "payments": [PaymentOut.model_validate(p) for p in details.payments],
-            }
+            _with(
+                BookingOut.model_validate(details.booking),
+                payments=[PaymentOut.model_validate(p) for p in details.payments],
+            )
         )
 
     @router.put("/bookings/{booking_id}/price")
@@ -196,6 +261,21 @@ def create_app(
         client = await application.find_client_by_phone(uow, phone=phone)
         return ClientOut.model_validate(client)
 
+    @router.get("/clients/{client_id}")
+    async def get_client(client_id: UUID, uow: Uow) -> ClientOut:
+        return ClientOut.model_validate(await application.get_client(uow, client_id=client_id))
+
+    @router.get("/clients/{client_id}/bookings")
+    async def list_client_bookings(client_id: UUID, uow: Uow) -> list[ClientBookingOut]:
+        """Брони клиента со слотами, сначала самые поздние."""
+        entries = await application.list_client_bookings(uow, client_id=client_id)
+        return [
+            ClientBookingOut.model_validate(
+                _with(BookingOut.model_validate(entry.booking), slot=entry.slot)
+            )
+            for entry in entries
+        ]
+
     @router.post("/clients/{client_id}/anonymization")
     async def anonymize_client(client_id: UUID, uow: Uow) -> ClientOut:
         client = await application.anonymize_client(uow, client_id=client_id)
@@ -224,6 +304,11 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
         tz=config.timezone(env),
         lifespan=lifespan,
     )
+
+
+def _with(base: BaseModel, **extra: object) -> dict[str, object]:
+    """Поля ответа `base` и вложенные данные для ответа-наследника."""
+    return {**base.model_dump(), **extra}
 
 
 def _add_error_handlers(app: FastAPI) -> None:
