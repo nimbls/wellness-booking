@@ -1,4 +1,6 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
+from uuid import UUID
 
 from base_of_wellness.domain.base import Entity
 from base_of_wellness.domain.phone import normalize_phone
@@ -23,3 +25,36 @@ class Operator(Entity):
     def __post_init__(self) -> None:
         if self.phone is not None:
             self.phone = normalize_phone(self.phone)
+
+
+@dataclass(kw_only=True)
+class SpecialistService(Entity):
+    specialist_id: UUID
+    service_id: UUID
+
+
+@dataclass(kw_only=True)
+class RoomSpecialist(Entity):
+    room_id: UUID
+    specialist_id: UUID
+
+
+def is_assignment_allowed(
+    *,
+    specialist_id: UUID,
+    service_id: UUID,
+    room_id: UUID,
+    specialist_services: Iterable[SpecialistService],
+    room_specialists: Iterable[RoomSpecialist],
+) -> bool:
+    provides_service = any(
+        link.specialist_id == specialist_id and link.service_id == service_id
+        for link in specialist_services
+        if not link.is_deleted
+    )
+    works_in_room = any(
+        link.room_id == room_id and link.specialist_id == specialist_id
+        for link in room_specialists
+        if not link.is_deleted
+    )
+    return provides_service and works_in_room
