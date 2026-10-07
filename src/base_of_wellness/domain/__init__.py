@@ -24,6 +24,7 @@ from base_of_wellness.domain.errors import (
     InvalidRejection,
     InvalidSchedule,
     InvalidTransition,
+    PriceChangeNotAllowed,
     SlotNotBookable,
 )
 from base_of_wellness.domain.inquiry import Inquiry
@@ -76,6 +77,7 @@ __all__ = [
     "PaymentKind",
     "PaymentMethod",
     "PaymentStage",
+    "PriceChangeNotAllowed",
     "Rejection",
     "RejectionKind",
     "Room",
