@@ -26,6 +26,14 @@ uv run alembic -x url=postgresql+asyncpg://postgres:postgres@localhost:5432/post
 uv run alembic -x url=postgresql+asyncpg://postgres:postgres@localhost:5432/postgres check
 ```
 
+Тесты адаптера БД (`tests/adapters/db/`) без переменной `DB_URL` пропускаются; с ней
+они сами применяют миграции и после каждого теста очищают таблицы — нужна отдельная
+БД, не рабочая:
+
+```
+DB_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/postgres uv run pytest
+```
+
 После клонирования один раз включи git-хуки репозитория — они запрещают прямой push
 в `master`:
 
