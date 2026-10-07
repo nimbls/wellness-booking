@@ -122,6 +122,12 @@ class SqlSlotRepository:
             with_deleted=True,
         )
 
+    async def list_starting_between(
+        self, *, starts_from: datetime, starts_before: datetime
+    ) -> list[Slot]:
+        starts_at = self._rows.column("starts_at")
+        return await self._rows.find(starts_at >= starts_from, starts_at < starts_before)
+
 
 class SqlScheduleRuleRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -165,6 +171,9 @@ class SqlRoomSpecialistRepository:
 class SqlBookingRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._rows = _Rows(session, BookingRow, Booking)
+
+    async def get(self, booking_id: UUID) -> Booking | None:
+        return await self._rows.get(booking_id)
 
     async def get_for_update(self, booking_id: UUID) -> Booking | None:
         return await self._rows.get(booking_id, for_update=True)

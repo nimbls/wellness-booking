@@ -13,6 +13,7 @@ SQLAlchemy 2.0 и Alembic в слое адаптеров (ADR-0021). Сцена�
 ```
 pyproject.toml
 src/base_of_wellness/     пакет модуля, src-layout
+src/base_of_wellness_api/ HTTP API операторов и CLI — точка сборки (ADR-0046)
 tests/                    зеркалит структуру пакета
 ```
 
@@ -29,7 +30,8 @@ src/base_of_wellness/
 Сейчас реализованы `domain/`, `ports/`, `application/` (создание заявки, запись на
 слот, отмена брони клиентом, изменение суммы и скидки брони, отметка явки, отметка
 неявки, отказ по заявке, генерация слотов, ручной слот, отмена слота, простановка
-`overdue`, приём платежа и возврат, обезличивание клиента), хранилище в памяти
+`overdue`, приём платежа и возврат, обезличивание клиента; чтение: слоты за период,
+бронь с платежами, клиент по телефону), хранилище в памяти
 `adapters/memory.py` (ADR-0032, ADR-0039) и адаптер PostgreSQL `adapters/db/`
 (ADR-0042).
 
@@ -78,7 +80,23 @@ uow = SqlUnitOfWork(async_sessionmaker(engine, expire_on_commit=False))
 Внешний проект собирает адаптеры и вызывает сценарии из `application/`, передавая
 `operator_id` уже проверенным (ADR-0010). Никакой транспортной логики внутри модуля.
 
+Первая точка сборки — пакет `base_of_wellness_api` (ADR-0044, ADR-0046). Ему можно
+импортировать `fastapi`, `uvicorn` и `sqlalchemy` и читать окружение; модулю
+`base_of_wellness` — по-прежнему нет.
+
+```
+base_of_wellness_api/
+  config.py    переменные окружения BOW_*
+  schemas.py   тела запросов и ответов (pydantic)
+  app.py       create_app(uow_factory, operator_tokens, tz), create_app_from_env()
+  __main__.py  python -m base_of_wellness_api serve | generate-slots | mark-overdue
+```
+
+`create_app` не знает про БД: ему передаётся фабрика единиц работы, новая единица — на
+каждый запрос. `create_app_from_env` подставляет `SqlUnitOfWork`.
+
 ## Регулярные операции
 
 Простановка `overdue` и генерация слотов — идемпотентные сценарии-команды. Планировщик
-находится вне модуля (ADR-0023).
+находится вне модуля (ADR-0023); cron вызывает их через CLI `base_of_wellness_api`
+(ADR-0046).

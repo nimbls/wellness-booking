@@ -73,6 +73,15 @@ class MemorySlotRepository:
             if slot.local_date is not None and date_from <= slot.local_date <= date_to
         ]
 
+    async def list_starting_between(
+        self, *, starts_from: datetime, starts_before: datetime
+    ) -> list[Slot]:
+        return [
+            slot
+            for slot in self._items.values()
+            if not slot.is_deleted and starts_from <= slot.starts_at < starts_before
+        ]
+
 
 class MemoryScheduleRuleRepository:
     def __init__(self, items: dict[UUID, ScheduleRule]) -> None:
@@ -119,6 +128,9 @@ class MemoryRoomSpecialistRepository:
 class MemoryBookingRepository:
     def __init__(self, items: dict[UUID, Booking]) -> None:
         self._items = items
+
+    async def get(self, booking_id: UUID) -> Booking | None:
+        return _alive(self._items, booking_id)
 
     async def get_for_update(self, booking_id: UUID) -> Booking | None:
         return _alive(self._items, booking_id)
