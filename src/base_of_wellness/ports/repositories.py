@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -9,9 +9,13 @@ from base_of_wellness.domain import (
     Payment,
     Rejection,
     Room,
+    RoomSpecialist,
+    ScheduleException,
+    ScheduleRule,
     Service,
     Slot,
     Specialist,
+    SpecialistService,
     Visit,
 )
 
@@ -22,7 +26,34 @@ from base_of_wellness.domain import (
 class SlotRepository(Protocol):
     async def get_for_update(self, slot_id: UUID) -> Slot | None: ...
 
+    async def add(self, slot: Slot) -> None: ...
+
     async def update(self, slot: Slot) -> None: ...
+
+    async def list_generated(self, *, starts_from: datetime, starts_before: datetime) -> list[Slot]:
+        """Слоты правил расписания с `starts_from <= starts_at < starts_before` в любом
+        статусе, включая удалённые: они тоже занимают ключ «правило + дата» (ADR-0030)."""
+        ...
+
+
+class ScheduleRuleRepository(Protocol):
+    async def list_valid_between(self, *, date_from: date, date_to: date) -> list[ScheduleRule]:
+        """Правила, действующие хотя бы в один день периода включительно."""
+        ...
+
+
+class ScheduleExceptionRepository(Protocol):
+    async def list_overlapping(self, *, date_from: date, date_to: date) -> list[ScheduleException]:
+        """Исключения, задевающие хотя бы один день периода включительно."""
+        ...
+
+
+class SpecialistServiceRepository(Protocol):
+    async def list(self) -> list[SpecialistService]: ...
+
+
+class RoomSpecialistRepository(Protocol):
+    async def list(self) -> list[RoomSpecialist]: ...
 
 
 class BookingRepository(Protocol):

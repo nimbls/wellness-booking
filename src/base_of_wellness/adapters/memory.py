@@ -1,6 +1,6 @@
 from copy import deepcopy
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from types import TracebackType
 from typing import Self
 from uuid import UUID
@@ -15,9 +15,13 @@ from base_of_wellness.domain import (
     Payment,
     Rejection,
     Room,
+    RoomSpecialist,
+    ScheduleException,
+    ScheduleRule,
     Service,
     Slot,
     Specialist,
+    SpecialistService,
     Visit,
 )
 
@@ -27,6 +31,10 @@ class MemoryStore:
     """Данные хранилища в памяти. Заменяет БД до этапа 3 (`docs/roadmap.md`)."""
 
     slots: dict[UUID, Slot] = field(default_factory=dict)
+    schedule_rules: dict[UUID, ScheduleRule] = field(default_factory=dict)
+    schedule_exceptions: dict[UUID, ScheduleException] = field(default_factory=dict)
+    specialist_services: dict[UUID, SpecialistService] = field(default_factory=dict)
+    room_specialists: dict[UUID, RoomSpecialist] = field(default_factory=dict)
     bookings: dict[UUID, Booking] = field(default_factory=dict)
     clients: dict[UUID, Client] = field(default_factory=dict)
     services: dict[UUID, Service] = field(default_factory=dict)
@@ -52,8 +60,60 @@ class MemorySlotRepository:
     async def get_for_update(self, slot_id: UUID) -> Slot | None:
         return _alive(self._items, slot_id)
 
+    async def add(self, slot: Slot) -> None:
+        self._items[slot.id] = slot
+
     async def update(self, slot: Slot) -> None:
         self._items[slot.id] = slot
+
+    async def list_generated(self, *, starts_from: datetime, starts_before: datetime) -> list[Slot]:
+        return [
+            slot
+            for slot in self._items.values()
+            if slot.schedule_rule_id is not None and starts_from <= slot.starts_at < starts_before
+        ]
+
+
+class MemoryScheduleRuleRepository:
+    def __init__(self, items: dict[UUID, ScheduleRule]) -> None:
+        self._items = items
+
+    async def list_valid_between(self, *, date_from: date, date_to: date) -> list[ScheduleRule]:
+        return [
+            rule
+            for rule in self._items.values()
+            if not rule.is_deleted
+            and rule.valid_from <= date_to
+            and (rule.valid_until is None or rule.valid_until >= date_from)
+        ]
+
+
+class MemoryScheduleExceptionRepository:
+    def __init__(self, items: dict[UUID, ScheduleException]) -> None:
+        self._items = items
+
+    async def list_overlapping(self, *, date_from: date, date_to: date) -> list[ScheduleException]:
+        return [
+            exc
+            for exc in self._items.values()
+            if not exc.is_deleted and exc.date_from <= date_to and exc.date_to >= date_from
+        ]
+
+
+class MemorySpecialistServiceRepository:
+    def __init__(self, items: dict[UUID, SpecialistService]) -> None:
+        self._items = items
+
+    async def list(self) -> list[SpecialistService]:
+        return [link for link in self._items.values() if not link.is_deleted]
+
+
+class MemoryRoomSpecialistRepository:
+    def __init__(self, items: dict[UUID, RoomSpecialist]) -> None:
+        self._items = items
+
+    async def list(self) -> list[RoomSpecialist]:
+        return [link for link in self._items.values() if not link.is_deleted]
 
 
 class MemoryBookingRepository:
@@ -200,6 +260,10 @@ class MemoryUnitOfWork:
     """
 
     slots: MemorySlotRepository
+    schedule_rules: MemoryScheduleRuleRepository
+    schedule_exceptions: MemoryScheduleExceptionRepository
+    specialist_services: MemorySpecialistServiceRepository
+    room_specialists: MemoryRoomSpecialistRepository
     bookings: MemoryBookingRepository
     clients: MemoryClientRepository
     services: MemoryServiceRepository
@@ -236,6 +300,10 @@ class MemoryUnitOfWork:
     def _begin(self) -> None:
         self._work = deepcopy(self._store)
         self.slots = MemorySlotRepository(self._work.slots)
+        self.schedule_rules = MemoryScheduleRuleRepository(self._work.schedule_rules)
+        self.schedule_exceptions = MemoryScheduleExceptionRepository(self._work.schedule_exceptions)
+        self.specialist_services = MemorySpecialistServiceRepository(self._work.specialist_services)
+        self.room_specialists = MemoryRoomSpecialistRepository(self._work.room_specialists)
         self.bookings = MemoryBookingRepository(self._work.bookings)
         self.clients = MemoryClientRepository(self._work.clients)
         self.services = MemoryServiceRepository(self._work.services)

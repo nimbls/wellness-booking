@@ -8,9 +8,13 @@ from base_of_wellness.ports.repositories import (
     PaymentRepository,
     RejectionRepository,
     RoomRepository,
+    RoomSpecialistRepository,
+    ScheduleExceptionRepository,
+    ScheduleRuleRepository,
     ServiceRepository,
     SlotRepository,
     SpecialistRepository,
+    SpecialistServiceRepository,
     VisitRepository,
 )
 
@@ -20,6 +24,18 @@ class UnitOfWork(Protocol):
 
     @property
     def slots(self) -> SlotRepository: ...
+
+    @property
+    def schedule_rules(self) -> ScheduleRuleRepository: ...
+
+    @property
+    def schedule_exceptions(self) -> ScheduleExceptionRepository: ...
+
+    @property
+    def specialist_services(self) -> SpecialistServiceRepository: ...
+
+    @property
+    def room_specialists(self) -> RoomSpecialistRepository: ...
 
     @property
     def bookings(self) -> BookingRepository: ...

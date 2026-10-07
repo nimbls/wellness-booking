@@ -14,6 +14,7 @@ from base_of_wellness.domain.enums import (
 )
 from base_of_wellness.domain.errors import (
     AlreadyDeleted,
+    AssignmentNotAllowed,
     CapacityExceeded,
     ClientAnonymized,
     DomainError,
@@ -48,6 +49,7 @@ from base_of_wellness.domain.staff import (
     RoomSpecialist,
     Specialist,
     SpecialistService,
+    ensure_assignment_allowed,
     is_assignment_allowed,
 )
 from base_of_wellness.domain.visit import Visit
@@ -55,6 +57,7 @@ from base_of_wellness.domain.visit import Visit
 __all__ = [
     "OCCUPYING_STATUSES",
     "AlreadyDeleted",
+    "AssignmentNotAllowed",
     "Booking",
     "BookingStatus",
     "CapacityExceeded",
@@ -92,6 +95,7 @@ __all__ = [
     "SpecialistService",
     "Visit",
     "apply_discount",
+    "ensure_assignment_allowed",
     "ensure_refund_allowed",
     "ensure_stage_allowed",
     "generate_slots",
