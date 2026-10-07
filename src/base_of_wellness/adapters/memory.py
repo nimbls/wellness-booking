@@ -66,11 +66,11 @@ class MemorySlotRepository:
     async def update(self, slot: Slot) -> None:
         self._items[slot.id] = slot
 
-    async def list_generated(self, *, starts_from: datetime, starts_before: datetime) -> list[Slot]:
+    async def list_generated(self, *, date_from: date, date_to: date) -> list[Slot]:
         return [
             slot
             for slot in self._items.values()
-            if slot.schedule_rule_id is not None and starts_from <= slot.starts_at < starts_before
+            if slot.local_date is not None and date_from <= slot.local_date <= date_to
         ]
 
 

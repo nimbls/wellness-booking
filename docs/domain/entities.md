@@ -97,6 +97,7 @@
 | Поле | Тип | Обяз. | Описание | Статус |
 |------|-----|-------|----------|--------|
 | `schedule_rule_id` | FK ScheduleRule | нет | пусто у ручного слота | ADR-0002 |
+| `local_date` | date | нет | местная дата по правилу; заполнено тогда и только тогда, когда есть `schedule_rule_id` | ADR-0041 |
 | `room_id` | FK Room | да | | ADR-0001 |
 | `specialist_id` | FK Specialist | да | | ADR-0001 |
 | `service_id` | FK Service | да | | ADR-0006 |

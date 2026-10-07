@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, tzinfo
+from datetime import date, datetime, tzinfo
 from uuid import UUID
 
 from base_of_wellness import domain
@@ -47,10 +47,7 @@ async def generate_slots(
             exceptions=await uow.schedule_exceptions.list_overlapping(
                 date_from=date_from, date_to=date_to
             ),
-            existing=await uow.slots.list_generated(
-                starts_from=datetime.combine(date_from, time.min, tzinfo=tz),
-                starts_before=datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=tz),
-            ),
+            existing=await uow.slots.list_generated(date_from=date_from, date_to=date_to),
             specialist_services=specialist_services,
             room_specialists=room_specialists,
             date_from=date_from,

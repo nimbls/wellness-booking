@@ -1,11 +1,11 @@
-# Схема БД — черновик на согласование
+# Схема БД
 
-**Статус:** черновик, ждёт согласования владельца (этап 3, `docs/roadmap.md`).
-После «ок» решения по разделу «На решение» уходят в ADR, файл становится описанием
-схемы, а код моделей и первая миграция Alembic пишутся по нему.
+**Статус:** согласована владельцем 2026-10-07 (этап 3, `docs/roadmap.md`).
+Модели SQLAlchemy и миграции Alembic пишутся по этому файлу; расхождение схемы с ним —
+сначала правка файла и ADR.
 
-Источник полей — `docs/domain/entities.md`; новых полей черновик не вводит, кроме
-вынесенного в «На решение». Типы и драйвер — ADR-0040.
+Источник полей — `docs/domain/entities.md`. Типы и драйвер — ADR-0040, уникальность —
+ADR-0041.
 
 ## Общие соглашения
 
@@ -78,14 +78,16 @@
 
 ### slots
 
-`schedule_rule_id` (FK, NULL), `room_id`, `specialist_id`, `service_id` (FK, NOT NULL),
-`starts_at`, `ends_at timestamptz NOT NULL`, `capacity integer NOT NULL`,
-`status text NOT NULL`.
+`schedule_rule_id` (FK, NULL), `local_date date NULL`, `room_id`, `specialist_id`,
+`service_id` (FK, NOT NULL), `starts_at`, `ends_at timestamptz NOT NULL`,
+`capacity integer NOT NULL`, `status text NOT NULL`.
 
 - `CHECK (status IN ('active', 'cancelled'))`, `CHECK (starts_at < ends_at)`,
   `CHECK (capacity >= 1)`.
-- Индексы: `starts_at`; `(schedule_rule_id, starts_at)` — `list_generated`.
-- Ключ «правило + местная дата» (ADR-0030) — см. «На решение», п. 1.
+- `CHECK ((schedule_rule_id IS NULL) = (local_date IS NULL))` (ADR-0041).
+- `UNIQUE (schedule_rule_id, local_date)` — ключ «правило + местная дата» без условия
+  по `deleted_at`: отменённый и удалённый слот тоже занимают дату (ADR-0030, ADR-0041).
+- Индексы: `starts_at`; `local_date` — `list_generated`.
 
 ### inquiries
 
@@ -130,7 +132,7 @@
 
 `booking_id`, `marked_by_operator_id` (FK, NOT NULL).
 
-- Индекс `booking_id`; уникальность — «На решение», п. 2.
+- `UNIQUE (booking_id) WHERE deleted_at IS NULL` (ADR-0041).
 
 ### rejections
 
@@ -141,7 +143,8 @@
 - `CHECK ((kind = 'inquiry_rejected' AND inquiry_id IS NOT NULL AND booking_id IS NULL)
   OR (kind = 'no_show' AND booking_id IS NOT NULL AND inquiry_id IS NULL))` — ровно
   одна ссылка по виду (ADR-0005).
-- Индексы `inquiry_id`, `booking_id`; уникальность — «На решение», п. 2.
+- `UNIQUE (inquiry_id) WHERE deleted_at IS NULL` и
+  `UNIQUE (booking_id) WHERE deleted_at IS NULL` (ADR-0041).
 
 ## Не в БД
 
@@ -149,22 +152,7 @@
 - Переходы статусов — домен; БД проверяет только допустимые значения.
 - Строка подключения — параметр точки сборки, не читается модулем.
 
-## На решение
+## Не заводится до этапа 4
 
-1. **Ключ «правило + местная дата» у слотов** (ADR-0030). Местная дата зависит от
-   пояса центра, который в БД неизвестен.
-   - (а) Колонка `slots.local_date date NULL` (заполнена у слотов правил) и
-     `UNIQUE (schedule_rule_id, local_date)`. Новое поле — ADR и `entities.md`.
-     **Рекомендую**: гарантия БД при конкурентной генерации, пояс в схеме не зашит.
-   - (б) Индекс по выражению `(schedule_rule_id, (starts_at AT TIME ZONE
-     'Europe/Moscow')::date)` — пояс зашит в миграцию, смена пояса — новая миграция.
-   - (в) Без гарантии БД: генерация запускается одним планировщиком.
-2. **Одно посещение / один отказ на бронь, один отказ на заявку.** Сейчас дубли
-   исключает только переход статуса под блокировкой.
-   - (а) `UNIQUE (booking_id) WHERE deleted_at IS NULL` в `visits` и
-     `rejections`, `UNIQUE (inquiry_id) WHERE deleted_at IS NULL` в `rejections`.
-     **Рекомендую**: дешёвая страховка, правило вытекает из `lifecycle.md`.
-   - (б) Не добавлять.
-3. **Индекс времени у `slots`** для будущих выборок расписания — `starts_at` уже в
-   черновике; составные индексы под запросы транспорта — на этапе 4, по факту
-   запросов. Возражения — сюда.
+Составные индексы под выборки расписания и запросы транспорта — по факту запросов
+первого адаптера (ADR-0041).
