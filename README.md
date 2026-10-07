@@ -65,6 +65,20 @@ uv run python -m base_of_wellness_api mark-overdue
 Эндпоинты — под `/api/v1`, описание — `/docs`. Запрос — с заголовком
 `Authorization: Bearer <токен>`.
 
+## Веб-интерфейс оператора
+
+Каталог `frontend/`, нужен Node версии из `frontend/.nvmrc`. С запущенным `serve` на
+порту 8000:
+
+```
+cd frontend
+npm ci
+npm run dev
+```
+
+Vite проксирует `/api` на `127.0.0.1:8000`. Вход — токеном оператора из
+`BOW_OPERATOR_TOKENS`. Сборка статики — `npm run build`, результат в `frontend/dist/`.
+
 ## С чего начать
 
 - `docs/status.md` — что сейчас в работе и что дальше.
