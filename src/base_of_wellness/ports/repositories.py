@@ -1,7 +1,7 @@
 from typing import Protocol
 from uuid import UUID
 
-from base_of_wellness.domain import Booking, Client, Inquiry, Service, Slot, Visit
+from base_of_wellness.domain import Booking, Client, Inquiry, Rejection, Service, Slot, Visit
 
 # Чтение не возвращает удалённые записи (ADR-0016). get_for_update держит запись
 # заблокированной до конца транзакции (ADR-0032).
@@ -37,3 +37,7 @@ class InquiryRepository(Protocol):
 
 class VisitRepository(Protocol):
     async def add(self, visit: Visit) -> None: ...
+
+
+class RejectionRepository(Protocol):
+    async def add(self, rejection: Rejection) -> None: ...

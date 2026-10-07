@@ -10,6 +10,7 @@ from base_of_wellness.domain import (
     Client,
     Entity,
     Inquiry,
+    Rejection,
     Service,
     Slot,
     Visit,
@@ -26,6 +27,7 @@ class MemoryStore:
     services: dict[UUID, Service] = field(default_factory=dict)
     inquiries: dict[UUID, Inquiry] = field(default_factory=dict)
     visits: dict[UUID, Visit] = field(default_factory=dict)
+    rejections: dict[UUID, Rejection] = field(default_factory=dict)
 
 
 def _alive[T: Entity](items: dict[UUID, T], item_id: UUID) -> T | None:
@@ -101,6 +103,14 @@ class MemoryVisitRepository:
         self._items[visit.id] = visit
 
 
+class MemoryRejectionRepository:
+    def __init__(self, items: dict[UUID, Rejection]) -> None:
+        self._items = items
+
+    async def add(self, rejection: Rejection) -> None:
+        self._items[rejection.id] = rejection
+
+
 class MemoryUnitOfWork:
     """Сценарий работает с копией данных; commit() переносит копию в хранилище.
 
@@ -113,6 +123,7 @@ class MemoryUnitOfWork:
     services: MemoryServiceRepository
     inquiries: MemoryInquiryRepository
     visits: MemoryVisitRepository
+    rejections: MemoryRejectionRepository
 
     def __init__(self, store: MemoryStore) -> None:
         self._store = store
@@ -145,3 +156,4 @@ class MemoryUnitOfWork:
         self.services = MemoryServiceRepository(self._work.services)
         self.inquiries = MemoryInquiryRepository(self._work.inquiries)
         self.visits = MemoryVisitRepository(self._work.visits)
+        self.rejections = MemoryRejectionRepository(self._work.rejections)
