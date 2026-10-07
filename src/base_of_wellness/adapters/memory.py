@@ -93,6 +93,9 @@ class MemoryClientRepository:
     async def get(self, client_id: UUID) -> Client | None:
         return _alive(self._items, client_id)
 
+    async def get_for_update(self, client_id: UUID) -> Client | None:
+        return _alive(self._items, client_id)
+
     async def get_by_phone(self, phone: str) -> Client | None:
         for client in self._items.values():
             if client.phone == phone and not client.is_deleted and not client.is_anonymized:
@@ -100,6 +103,9 @@ class MemoryClientRepository:
         return None
 
     async def add(self, client: Client) -> None:
+        self._items[client.id] = client
+
+    async def update(self, client: Client) -> None:
         self._items[client.id] = client
 
 
