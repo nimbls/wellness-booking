@@ -44,6 +44,9 @@ class MemorySlotRepository:
     async def get_for_update(self, slot_id: UUID) -> Slot | None:
         return _alive(self._items, slot_id)
 
+    async def update(self, slot: Slot) -> None:
+        self._items[slot.id] = slot
+
 
 class MemoryBookingRepository:
     def __init__(self, items: dict[UUID, Booking]) -> None:
@@ -66,6 +69,13 @@ class MemoryBookingRepository:
             and not booking.is_deleted
             and booking.status in OCCUPYING_STATUSES
         )
+
+    async def list_for_update_by_slot(self, slot_id: UUID) -> list[Booking]:
+        return [
+            booking
+            for booking in self._items.values()
+            if booking.slot_id == slot_id and not booking.is_deleted
+        ]
 
 
 class MemoryClientRepository:
