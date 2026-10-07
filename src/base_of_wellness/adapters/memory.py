@@ -13,8 +13,10 @@ from base_of_wellness.domain import (
     Inquiry,
     InquiryStatus,
     Rejection,
+    Room,
     Service,
     Slot,
+    Specialist,
     Visit,
 )
 
@@ -27,6 +29,8 @@ class MemoryStore:
     bookings: dict[UUID, Booking] = field(default_factory=dict)
     clients: dict[UUID, Client] = field(default_factory=dict)
     services: dict[UUID, Service] = field(default_factory=dict)
+    specialists: dict[UUID, Specialist] = field(default_factory=dict)
+    rooms: dict[UUID, Room] = field(default_factory=dict)
     inquiries: dict[UUID, Inquiry] = field(default_factory=dict)
     visits: dict[UUID, Visit] = field(default_factory=dict)
     rejections: dict[UUID, Rejection] = field(default_factory=dict)
@@ -87,6 +91,15 @@ class MemoryClientRepository:
     async def get(self, client_id: UUID) -> Client | None:
         return _alive(self._items, client_id)
 
+    async def get_by_phone(self, phone: str) -> Client | None:
+        for client in self._items.values():
+            if client.phone == phone and not client.is_deleted and not client.is_anonymized:
+                return client
+        return None
+
+    async def add(self, client: Client) -> None:
+        self._items[client.id] = client
+
 
 class MemoryServiceRepository:
     def __init__(self, items: dict[UUID, Service]) -> None:
@@ -96,12 +109,31 @@ class MemoryServiceRepository:
         return _alive(self._items, service_id)
 
 
+class MemorySpecialistRepository:
+    def __init__(self, items: dict[UUID, Specialist]) -> None:
+        self._items = items
+
+    async def get(self, specialist_id: UUID) -> Specialist | None:
+        return _alive(self._items, specialist_id)
+
+
+class MemoryRoomRepository:
+    def __init__(self, items: dict[UUID, Room]) -> None:
+        self._items = items
+
+    async def get(self, room_id: UUID) -> Room | None:
+        return _alive(self._items, room_id)
+
+
 class MemoryInquiryRepository:
     def __init__(self, items: dict[UUID, Inquiry]) -> None:
         self._items = items
 
     async def get_for_update(self, inquiry_id: UUID) -> Inquiry | None:
         return _alive(self._items, inquiry_id)
+
+    async def add(self, inquiry: Inquiry) -> None:
+        self._items[inquiry.id] = inquiry
 
     async def list_new_for_update(self, *, created_before: datetime) -> list[Inquiry]:
         return [
@@ -142,6 +174,8 @@ class MemoryUnitOfWork:
     bookings: MemoryBookingRepository
     clients: MemoryClientRepository
     services: MemoryServiceRepository
+    specialists: MemorySpecialistRepository
+    rooms: MemoryRoomRepository
     inquiries: MemoryInquiryRepository
     visits: MemoryVisitRepository
     rejections: MemoryRejectionRepository
@@ -175,6 +209,8 @@ class MemoryUnitOfWork:
         self.bookings = MemoryBookingRepository(self._work.bookings)
         self.clients = MemoryClientRepository(self._work.clients)
         self.services = MemoryServiceRepository(self._work.services)
+        self.specialists = MemorySpecialistRepository(self._work.specialists)
+        self.rooms = MemoryRoomRepository(self._work.rooms)
         self.inquiries = MemoryInquiryRepository(self._work.inquiries)
         self.visits = MemoryVisitRepository(self._work.visits)
         self.rejections = MemoryRejectionRepository(self._work.rejections)
