@@ -1,6 +1,7 @@
 from types import TracebackType
 from typing import Self
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from base_of_wellness.adapters.db.repositories import (
@@ -19,12 +20,16 @@ from base_of_wellness.adapters.db.repositories import (
     SqlSpecialistServiceRepository,
     SqlVisitRepository,
 )
+from base_of_wellness.application.errors import Conflict
+
+_UNIQUE_VIOLATION = "23505"
 
 
 class SqlUnitOfWork:
     """Транзакция сценария в PostgreSQL (ADR-0032).
 
     Каждый вход в блок открывает новую сессию; выход без commit() откатывает её.
+    Нарушение уникального индекса выходит из блока как Conflict (ADR-0043).
     Фабрику сессий с движком и строкой подключения создаёт точка сборки.
     """
 
@@ -77,6 +82,8 @@ class SqlUnitOfWork:
             await session.rollback()
         finally:
             await session.close()
+        if isinstance(exc, IntegrityError) and _is_unique_violation(exc):
+            raise Conflict("Запись уже создана параллельной операцией, повторите") from exc
 
     async def commit(self) -> None:
         await self._require_session().commit()
@@ -88,3 +95,7 @@ class SqlUnitOfWork:
         if self._session is None:
             raise RuntimeError("Единица работы используется вне блока async with")
         return self._session
+
+
+def _is_unique_violation(error: IntegrityError) -> bool:
+    return getattr(error.orig, "sqlstate", None) == _UNIQUE_VIOLATION
