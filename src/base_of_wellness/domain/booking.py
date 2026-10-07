@@ -82,7 +82,12 @@ class Booking(Entity):
         discount_value: int | None,
         at: datetime | None = None,
     ) -> None:
+        """Задать, изменить или снять скидку (ADR-0012, ADR-0027, ADR-0038)."""
+        if self.status not in PRICE_CHANGE_STATUSES:
+            raise PriceChangeNotAllowed(f"Бронь в статусе {self.status}: скидку менять нельзя")
         validate_discount(discount_type, discount_value)
+        if (discount_type, discount_value) == (self.discount_type, self.discount_value):
+            return
         self.discount_type = discount_type
         self.discount_value = discount_value
         self.touch(at)

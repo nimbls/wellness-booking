@@ -86,6 +86,30 @@ async def change_booking_price(
     return booking
 
 
+async def set_booking_discount(
+    uow: UnitOfWork,
+    *,
+    booking_id: UUID,
+    discount_type: DiscountType | None,
+    discount_value: int | None,
+    now: datetime | None = None,
+) -> Booking:
+    """Оператор задаёт, меняет или снимает скидку брони в статусе `active | needs_attention`.
+
+    Снятие — оба поля пусты. Та же скидка изменением не считается. Автор не
+    фиксируется. ADR-0012, ADR-0027, ADR-0038.
+    """
+    now = now or utcnow()
+    async with uow:
+        booking = await uow.bookings.get_for_update(booking_id)
+        if booking is None:
+            raise NotFound(f"Бронь {booking_id} не найдена")
+        booking.set_discount(discount_type=discount_type, discount_value=discount_value, at=now)
+        await uow.bookings.update(booking)
+        await uow.commit()
+    return booking
+
+
 async def cancel_booking_by_client(
     uow: UnitOfWork,
     *,
