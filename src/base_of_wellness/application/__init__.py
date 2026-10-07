@@ -1,4 +1,8 @@
-from base_of_wellness.application.booking import book_slot, cancel_booking_by_client
+from base_of_wellness.application.booking import (
+    book_slot,
+    cancel_booking_by_client,
+    change_booking_price,
+)
 from base_of_wellness.application.client import anonymize_client
 from base_of_wellness.application.errors import ApplicationError, NotFound
 from base_of_wellness.application.inquiry import create_inquiry, mark_overdue_inquiries
@@ -15,6 +19,7 @@ __all__ = [
     "book_slot",
     "cancel_booking_by_client",
     "cancel_slot",
+    "change_booking_price",
     "create_inquiry",
     "mark_no_show",
     "mark_overdue_inquiries",

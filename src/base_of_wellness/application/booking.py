@@ -63,6 +63,29 @@ async def book_slot(
     return booking
 
 
+async def change_booking_price(
+    uow: UnitOfWork,
+    *,
+    operator_id: UUID,
+    booking_id: UUID,
+    price_amount: int,
+    now: datetime | None = None,
+) -> Booking:
+    """Оператор вручную меняет сумму брони в статусе `active | needs_attention`.
+
+    Сумма, равная текущей, изменением не считается. ADR-0004, ADR-0010, ADR-0037.
+    """
+    now = now or utcnow()
+    async with uow:
+        booking = await uow.bookings.get_for_update(booking_id)
+        if booking is None:
+            raise NotFound(f"Бронь {booking_id} не найдена")
+        booking.change_price(price_amount=price_amount, operator_id=operator_id, at=now)
+        await uow.bookings.update(booking)
+        await uow.commit()
+    return booking
+
+
 async def cancel_booking_by_client(
     uow: UnitOfWork,
     *,

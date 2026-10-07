@@ -18,6 +18,10 @@ class InvalidTransition(DomainError):
     pass
 
 
+class PriceChangeNotAllowed(DomainError):
+    pass
+
+
 class SlotNotBookable(DomainError):
     pass
 

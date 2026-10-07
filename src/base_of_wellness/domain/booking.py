@@ -4,10 +4,11 @@ from uuid import UUID
 
 from base_of_wellness.domain.base import Entity, utcnow
 from base_of_wellness.domain.enums import BookingStatus, DiscountType
-from base_of_wellness.domain.errors import InvalidTransition
+from base_of_wellness.domain.errors import InvalidTransition, PriceChangeNotAllowed
 from base_of_wellness.domain.money import apply_discount, validate_discount, validate_price
 
 OCCUPYING_STATUSES = frozenset({BookingStatus.ACTIVE, BookingStatus.NEEDS_ATTENTION})
+PRICE_CHANGE_STATUSES = frozenset({BookingStatus.ACTIVE, BookingStatus.NEEDS_ATTENTION})
 
 _ALLOWED: dict[BookingStatus, frozenset[BookingStatus]] = {
     BookingStatus.ACTIVE: frozenset(
@@ -63,7 +64,12 @@ class Booking(Entity):
         operator_id: UUID,
         at: datetime | None = None,
     ) -> None:
+        """Ручное изменение суммы оператором (ADR-0010, ADR-0037)."""
+        if self.status not in PRICE_CHANGE_STATUSES:
+            raise PriceChangeNotAllowed(f"Бронь в статусе {self.status}: сумму менять нельзя")
         validate_price(price_amount)
+        if price_amount == self.price_amount:
+            return
         self.price_amount = price_amount
         self.price_changed_by_operator_id = operator_id
         self.price_changed_at = at or utcnow()
