@@ -30,9 +30,9 @@ class SlotRepository(Protocol):
 
     async def update(self, slot: Slot) -> None: ...
 
-    async def list_generated(self, *, starts_from: datetime, starts_before: datetime) -> list[Slot]:
-        """Слоты правил расписания с `starts_from <= starts_at < starts_before` в любом
-        статусе, включая удалённые: они тоже занимают ключ «правило + дата» (ADR-0030)."""
+    async def list_generated(self, *, date_from: date, date_to: date) -> list[Slot]:
+        """Слоты правил расписания с `local_date` в периоде включительно, в любом статусе,
+        включая удалённые: они тоже занимают ключ «правило + дата» (ADR-0030, ADR-0041)."""
         ...
 
 

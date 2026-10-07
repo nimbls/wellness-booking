@@ -83,8 +83,11 @@ class Slot(Entity):
     capacity: int
     status: SlotStatus = SlotStatus.ACTIVE
     schedule_rule_id: UUID | None = None
+    local_date: date | None = None
 
     def __post_init__(self) -> None:
+        if (self.schedule_rule_id is None) != (self.local_date is None):
+            raise InvalidSchedule("Дата по расписанию задаётся вместе с правилом")
         if self.starts_at.tzinfo is None or self.ends_at.tzinfo is None:
             raise InvalidSchedule("Время занятия задаётся с часовым поясом")
         if self.starts_at >= self.ends_at:
@@ -142,7 +145,7 @@ def generate_slots(
     ]
     active_exceptions = [exc for exc in exceptions if not exc.is_deleted]
     generated = {
-        (slot.schedule_rule_id, slot.starts_at.astimezone(tz).date())
+        (slot.schedule_rule_id, slot.local_date)
         for slot in existing
         if slot.schedule_rule_id is not None
     }
@@ -166,6 +169,7 @@ def generate_slots(
                     ends_at=datetime.combine(day, rule.end_time, tzinfo=tz),
                     capacity=rule.capacity,
                     schedule_rule_id=rule.id,
+                    local_date=day,
                 )
             )
         day += timedelta(days=1)
