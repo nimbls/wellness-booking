@@ -4,6 +4,7 @@
 транзакции её видит (ADR-0032).
 """
 
+from collections.abc import Collection
 from dataclasses import fields
 from datetime import date, datetime
 from typing import Any, cast
@@ -32,6 +33,7 @@ from base_of_wellness.adapters.db.tables import (
 from base_of_wellness.domain import (
     OCCUPYING_STATUSES,
     Booking,
+    BookingStatus,
     Client,
     Entity,
     Inquiry,
@@ -106,6 +108,12 @@ class _Rows[T: Entity]:
 class SqlSlotRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._rows = _Rows(session, SlotRow, Slot)
+
+    async def get(self, slot_id: UUID) -> Slot | None:
+        return await self._rows.get(slot_id)
+
+    async def list_by_ids(self, slot_ids: Collection[UUID]) -> list[Slot]:
+        return await self._rows.find(self._rows.column("id").in_(set(slot_ids)))
 
     async def get_for_update(self, slot_id: UUID) -> Slot | None:
         return await self._rows.get(slot_id, for_update=True)
@@ -194,6 +202,15 @@ class SqlBookingRepository:
     async def list_for_update_by_slot(self, slot_id: UUID) -> list[Booking]:
         return await self._rows.find(self._rows.column("slot_id") == slot_id, for_update=True)
 
+    async def list_by_slots(self, slot_ids: Collection[UUID]) -> list[Booking]:
+        return await self._rows.find(self._rows.column("slot_id").in_(set(slot_ids)))
+
+    async def list_by_client(self, client_id: UUID) -> list[Booking]:
+        return await self._rows.find(self._rows.column("client_id") == client_id)
+
+    async def list_by_statuses(self, statuses: Collection[BookingStatus]) -> list[Booking]:
+        return await self._rows.find(self._rows.column("status").in_(set(statuses)))
+
 
 class SqlClientRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -201,6 +218,9 @@ class SqlClientRepository:
 
     async def get(self, client_id: UUID) -> Client | None:
         return await self._rows.get(client_id)
+
+    async def list_by_ids(self, client_ids: Collection[UUID]) -> list[Client]:
+        return await self._rows.find(self._rows.column("id").in_(set(client_ids)))
 
     async def get_for_update(self, client_id: UUID) -> Client | None:
         return await self._rows.get(client_id, for_update=True)
@@ -226,6 +246,9 @@ class SqlServiceRepository:
     async def get(self, service_id: UUID) -> Service | None:
         return await self._rows.get(service_id)
 
+    async def list(self) -> list[Service]:
+        return await self._rows.find()
+
 
 class SqlSpecialistRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -234,6 +257,9 @@ class SqlSpecialistRepository:
     async def get(self, specialist_id: UUID) -> Specialist | None:
         return await self._rows.get(specialist_id)
 
+    async def list(self) -> list[Specialist]:
+        return await self._rows.find()
+
 
 class SqlRoomRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -241,6 +267,9 @@ class SqlRoomRepository:
 
     async def get(self, room_id: UUID) -> Room | None:
         return await self._rows.get(room_id)
+
+    async def list(self) -> list[Room]:
+        return await self._rows.find()
 
 
 class SqlInquiryRepository:
@@ -262,6 +291,9 @@ class SqlInquiryRepository:
 
     async def update(self, inquiry: Inquiry) -> None:
         await self._rows.update(inquiry)
+
+    async def list_by_statuses(self, statuses: Collection[InquiryStatus]) -> list[Inquiry]:
+        return await self._rows.find(self._rows.column("status").in_(set(statuses)))
 
 
 class SqlVisitRepository:

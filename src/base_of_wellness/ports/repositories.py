@@ -1,11 +1,14 @@
+from collections.abc import Collection
 from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
 from base_of_wellness.domain import (
     Booking,
+    BookingStatus,
     Client,
     Inquiry,
+    InquiryStatus,
     Payment,
     Rejection,
     Room,
@@ -24,6 +27,10 @@ from base_of_wellness.domain import (
 
 
 class SlotRepository(Protocol):
+    async def get(self, slot_id: UUID) -> Slot | None: ...
+
+    async def list_by_ids(self, slot_ids: Collection[UUID]) -> list[Slot]: ...
+
     async def get_for_update(self, slot_id: UUID) -> Slot | None: ...
 
     async def add(self, slot: Slot) -> None: ...
@@ -75,9 +82,19 @@ class BookingRepository(Protocol):
 
     async def list_for_update_by_slot(self, slot_id: UUID) -> list[Booking]: ...
 
+    async def list_by_slots(self, slot_ids: Collection[UUID]) -> list[Booking]: ...
+
+    async def list_by_client(self, client_id: UUID) -> list[Booking]: ...
+
+    async def list_by_statuses(self, statuses: Collection[BookingStatus]) -> list[Booking]: ...
+
 
 class ClientRepository(Protocol):
     async def get(self, client_id: UUID) -> Client | None: ...
+
+    async def list_by_ids(self, client_ids: Collection[UUID]) -> list[Client]:
+        """Клиенты по идентификаторам, обезличенные тоже: у них остаются брони (ADR-0016)."""
+        ...
 
     async def get_for_update(self, client_id: UUID) -> Client | None: ...
 
@@ -93,13 +110,19 @@ class ClientRepository(Protocol):
 class ServiceRepository(Protocol):
     async def get(self, service_id: UUID) -> Service | None: ...
 
+    async def list(self) -> list[Service]: ...
+
 
 class SpecialistRepository(Protocol):
     async def get(self, specialist_id: UUID) -> Specialist | None: ...
 
+    async def list(self) -> list[Specialist]: ...
+
 
 class RoomRepository(Protocol):
     async def get(self, room_id: UUID) -> Room | None: ...
+
+    async def list(self) -> list[Room]: ...
 
 
 class InquiryRepository(Protocol):
@@ -112,6 +135,8 @@ class InquiryRepository(Protocol):
         ...
 
     async def update(self, inquiry: Inquiry) -> None: ...
+
+    async def list_by_statuses(self, statuses: Collection[InquiryStatus]) -> list[Inquiry]: ...
 
 
 class VisitRepository(Protocol):

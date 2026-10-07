@@ -5,7 +5,9 @@ from uuid import UUID
 from base_of_wellness import domain
 from base_of_wellness.application.errors import NotFound
 from base_of_wellness.domain import (
+    Booking,
     BookingStatus,
+    Client,
     Slot,
     ensure_assignment_allowed,
     is_assignment_allowed,
@@ -143,16 +145,78 @@ async def cancel_slot(
     return slot
 
 
+@dataclass(frozen=True, kw_only=True)
+class SlotSummary:
+    """Слот и счётчики его броней для расписания (ADR-0048)."""
+
+    slot: Slot
+    occupied: int
+    needs_attention: int
+    unmarked: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class SlotDetails:
+    """Слот, его брони по времени создания и клиенты этих броней."""
+
+    slot: Slot
+    bookings: list[Booking]
+    clients: dict[UUID, Client]
+
+
 async def list_slots(
     uow: UnitOfWork,
     *,
     starts_from: datetime,
     starts_before: datetime,
-) -> list[Slot]:
+    room_id: UUID | None = None,
+    specialist_id: UUID | None = None,
+    now: datetime | None = None,
+) -> list[SlotSummary]:
     """Оператор смотрит расписание: слоты в любом статусе, начинающиеся в периоде
-    `[starts_from, starts_before)`, по времени начала. Ничего не меняет."""
+    `[starts_from, starts_before)`, по времени начала, с занятостью, бронями
+    `needs_attention` и не отмеченными бронями (ADR-0048). Ничего не меняет."""
+    now = now or utcnow()
     async with uow:
-        slots = await uow.slots.list_starting_between(
-            starts_from=starts_from, starts_before=starts_before
+        slots = [
+            slot
+            for slot in await uow.slots.list_starting_between(
+                starts_from=starts_from, starts_before=starts_before
+            )
+            if (room_id is None or slot.room_id == room_id)
+            and (specialist_id is None or slot.specialist_id == specialist_id)
+        ]
+        bookings = await uow.bookings.list_by_slots({slot.id for slot in slots})
+    by_slot: dict[UUID, list[Booking]] = {}
+    for booking in bookings:
+        by_slot.setdefault(booking.slot_id, []).append(booking)
+    return [
+        SlotSummary(
+            slot=slot,
+            occupied=sum(1 for b in by_slot.get(slot.id, []) if b.occupies_slot),
+            needs_attention=sum(
+                1 for b in by_slot.get(slot.id, []) if b.status is BookingStatus.NEEDS_ATTENTION
+            ),
+            unmarked=sum(
+                1
+                for b in by_slot.get(slot.id, [])
+                if b.is_unmarked(slot_ends_at=slot.ends_at, now=now)
+            ),
         )
-    return sorted(slots, key=lambda slot: (slot.starts_at, slot.id))
+        for slot in sorted(slots, key=lambda slot: (slot.starts_at, slot.id))
+    ]
+
+
+async def get_slot(uow: UnitOfWork, *, slot_id: UUID) -> SlotDetails:
+    """Оператор смотрит слот и записанных на него клиентов. Ничего не меняет."""
+    async with uow:
+        slot = await uow.slots.get(slot_id)
+        if slot is None:
+            raise NotFound(f"Слот {slot_id} не найден")
+        bookings = await uow.bookings.list_by_slots({slot_id})
+        clients = await uow.clients.list_by_ids({booking.client_id for booking in bookings})
+    return SlotDetails(
+        slot=slot,
+        bookings=sorted(bookings, key=lambda booking: (booking.created_at, booking.id)),
+        clients={client.id: client for client in clients},
+    )

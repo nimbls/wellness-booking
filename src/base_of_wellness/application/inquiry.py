@@ -1,9 +1,19 @@
+from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
 
 from base_of_wellness.application.errors import NotFound
-from base_of_wellness.domain import Client, Inquiry, normalize_phone, utcnow
+from base_of_wellness.domain import Client, Inquiry, InquiryStatus, normalize_phone, utcnow
 from base_of_wellness.ports import UnitOfWork
+
+
+@dataclass(frozen=True, kw_only=True)
+class InquiryEntry:
+    """Заявка и её клиент. Клиента нет, если он удалён (ADR-0016)."""
+
+    inquiry: Inquiry
+    client: Client | None
 
 
 async def create_inquiry(
@@ -84,3 +94,20 @@ async def mark_overdue_inquiries(
                 marked.append(inquiry)
         await uow.commit()
     return marked
+
+
+async def list_inquiries(
+    uow: UnitOfWork, *, statuses: Collection[InquiryStatus]
+) -> list[InquiryEntry]:
+    """Оператор разбирает заявки в статусах `statuses`, сначала самые старые (ADR-0048).
+    Ничего не меняет."""
+    async with uow:
+        inquiries = await uow.inquiries.list_by_statuses(statuses)
+        clients = {
+            client.id: client
+            for client in await uow.clients.list_by_ids({i.client_id for i in inquiries})
+        }
+    return [
+        InquiryEntry(inquiry=inquiry, client=clients.get(inquiry.client_id))
+        for inquiry in sorted(inquiries, key=lambda inquiry: (inquiry.created_at, inquiry.id))
+    ]

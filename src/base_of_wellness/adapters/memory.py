@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -8,6 +9,7 @@ from uuid import UUID
 from base_of_wellness.domain import (
     OCCUPYING_STATUSES,
     Booking,
+    BookingStatus,
     Client,
     Entity,
     Inquiry,
@@ -53,9 +55,23 @@ def _alive[T: Entity](items: dict[UUID, T], item_id: UUID) -> T | None:
     return item
 
 
+def _all_alive[T: Entity](items: dict[UUID, T]) -> list[T]:
+    return [item for item in items.values() if not item.is_deleted]
+
+
+def _alive_by_ids[T: Entity](items: dict[UUID, T], item_ids: Collection[UUID]) -> list[T]:
+    return [item for item_id in set(item_ids) if (item := _alive(items, item_id)) is not None]
+
+
 class MemorySlotRepository:
     def __init__(self, items: dict[UUID, Slot]) -> None:
         self._items = items
+
+    async def get(self, slot_id: UUID) -> Slot | None:
+        return _alive(self._items, slot_id)
+
+    async def list_by_ids(self, slot_ids: Collection[UUID]) -> list[Slot]:
+        return _alive_by_ids(self._items, slot_ids)
 
     async def get_for_update(self, slot_id: UUID) -> Slot | None:
         return _alive(self._items, slot_id)
@@ -157,6 +173,16 @@ class MemoryBookingRepository:
             if booking.slot_id == slot_id and not booking.is_deleted
         ]
 
+    async def list_by_slots(self, slot_ids: Collection[UUID]) -> list[Booking]:
+        wanted = set(slot_ids)
+        return [booking for booking in _all_alive(self._items) if booking.slot_id in wanted]
+
+    async def list_by_client(self, client_id: UUID) -> list[Booking]:
+        return [booking for booking in _all_alive(self._items) if booking.client_id == client_id]
+
+    async def list_by_statuses(self, statuses: Collection[BookingStatus]) -> list[Booking]:
+        return [booking for booking in _all_alive(self._items) if booking.status in statuses]
+
 
 class MemoryClientRepository:
     def __init__(self, items: dict[UUID, Client]) -> None:
@@ -164,6 +190,9 @@ class MemoryClientRepository:
 
     async def get(self, client_id: UUID) -> Client | None:
         return _alive(self._items, client_id)
+
+    async def list_by_ids(self, client_ids: Collection[UUID]) -> list[Client]:
+        return _alive_by_ids(self._items, client_ids)
 
     async def get_for_update(self, client_id: UUID) -> Client | None:
         return _alive(self._items, client_id)
@@ -188,6 +217,9 @@ class MemoryServiceRepository:
     async def get(self, service_id: UUID) -> Service | None:
         return _alive(self._items, service_id)
 
+    async def list(self) -> list[Service]:
+        return _all_alive(self._items)
+
 
 class MemorySpecialistRepository:
     def __init__(self, items: dict[UUID, Specialist]) -> None:
@@ -196,6 +228,9 @@ class MemorySpecialistRepository:
     async def get(self, specialist_id: UUID) -> Specialist | None:
         return _alive(self._items, specialist_id)
 
+    async def list(self) -> list[Specialist]:
+        return _all_alive(self._items)
+
 
 class MemoryRoomRepository:
     def __init__(self, items: dict[UUID, Room]) -> None:
@@ -203,6 +238,9 @@ class MemoryRoomRepository:
 
     async def get(self, room_id: UUID) -> Room | None:
         return _alive(self._items, room_id)
+
+    async def list(self) -> list[Room]:
+        return _all_alive(self._items)
 
 
 class MemoryInquiryRepository:
@@ -226,6 +264,9 @@ class MemoryInquiryRepository:
 
     async def update(self, inquiry: Inquiry) -> None:
         self._items[inquiry.id] = inquiry
+
+    async def list_by_statuses(self, statuses: Collection[InquiryStatus]) -> list[Inquiry]:
+        return [inquiry for inquiry in _all_alive(self._items) if inquiry.status in statuses]
 
 
 class MemoryVisitRepository:
