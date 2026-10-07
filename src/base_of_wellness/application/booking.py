@@ -1,0 +1,58 @@
+from datetime import datetime
+from uuid import UUID
+
+from base_of_wellness.application.errors import NotFound
+from base_of_wellness.domain import Booking, DiscountType, utcnow
+from base_of_wellness.ports import UnitOfWork
+
+
+async def book_slot(
+    uow: UnitOfWork,
+    *,
+    operator_id: UUID,
+    client_id: UUID,
+    slot_id: UUID,
+    inquiry_id: UUID | None = None,
+    price_amount: int | None = None,
+    discount_type: DiscountType | None = None,
+    discount_value: int | None = None,
+    now: datetime | None = None,
+) -> Booking:
+    """Оператор записывает клиента на слот, в том числе прошедший (ADR-0018, ADR-0019)."""
+    now = now or utcnow()
+    async with uow:
+        if await uow.clients.get(client_id) is None:
+            raise NotFound(f"Клиент {client_id} не найден")
+        slot = await uow.slots.get_for_update(slot_id)
+        if slot is None:
+            raise NotFound(f"Слот {slot_id} не найден")
+        slot.ensure_can_book(
+            occupied=await uow.bookings.count_occupying(slot_id),
+            by_client=False,
+            now=now,
+        )
+        service = await uow.services.get(slot.service_id)
+        if service is None:
+            raise NotFound(f"Услуга {slot.service_id} не найдена")
+        booking = Booking(
+            client_id=client_id,
+            slot_id=slot_id,
+            price_amount=service.price_amount,
+            created_by_operator_id=operator_id,
+            discount_type=discount_type,
+            discount_value=discount_value,
+            inquiry_id=inquiry_id,
+            created_at=now,
+            updated_at=now,
+        )
+        if price_amount is not None and price_amount != service.price_amount:
+            booking.change_price(price_amount=price_amount, operator_id=operator_id, at=now)
+        if inquiry_id is not None:
+            inquiry = await uow.inquiries.get_for_update(inquiry_id)
+            if inquiry is None:
+                raise NotFound(f"Заявка {inquiry_id} не найдена")
+            inquiry.mark_booked(now)
+            await uow.inquiries.update(inquiry)
+        await uow.bookings.add(booking)
+        await uow.commit()
+    return booking

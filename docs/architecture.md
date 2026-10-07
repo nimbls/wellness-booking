@@ -26,7 +26,8 @@ src/base_of_wellness/
   adapters/     реализации портов (БД, уведомления). Знают про ports, не наоборот.
 ```
 
-Сейчас реализован только `domain/`.
+Сейчас реализованы `domain/`, `ports/`, `application/` (запись на слот) и хранилище в
+памяти `adapters/memory.py` (ADR-0032).
 
 Зависимости направлены внутрь: `adapters` → `ports` → `application` → `domain`.
 

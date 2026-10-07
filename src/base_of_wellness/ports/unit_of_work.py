@@ -1,0 +1,42 @@
+from types import TracebackType
+from typing import Protocol, Self
+
+from base_of_wellness.ports.repositories import (
+    BookingRepository,
+    ClientRepository,
+    InquiryRepository,
+    ServiceRepository,
+    SlotRepository,
+)
+
+
+class UnitOfWork(Protocol):
+    """Транзакция сценария. Выход из блока без commit() откатывает изменения (ADR-0032)."""
+
+    @property
+    def slots(self) -> SlotRepository: ...
+
+    @property
+    def bookings(self) -> BookingRepository: ...
+
+    @property
+    def clients(self) -> ClientRepository: ...
+
+    @property
+    def services(self) -> ServiceRepository: ...
+
+    @property
+    def inquiries(self) -> InquiryRepository: ...
+
+    async def __aenter__(self) -> Self: ...
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None: ...
+
+    async def commit(self) -> None: ...
+
+    async def rollback(self) -> None: ...
