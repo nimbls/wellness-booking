@@ -6,7 +6,8 @@
 ## Стек и команды
 
 Python 3.12+, uv, PostgreSQL, SQLAlchemy 2.0 + Alembic, async-сценарии.
-Код лежит в `src/base_of_wellness/`, реализован пока только слой `domain/`.
+Код лежит в `src/base_of_wellness/`: `domain/`, `ports/`, `application/` и хранилище в
+памяти в `adapters/` (`docs/architecture.md`).
 
 - Зависимости: `uv sync`
 - Тесты: `uv run pytest`
