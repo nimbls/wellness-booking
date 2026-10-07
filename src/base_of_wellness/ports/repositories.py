@@ -6,6 +6,7 @@ from base_of_wellness.domain import (
     Booking,
     Client,
     Inquiry,
+    Payment,
     Rejection,
     Room,
     Service,
@@ -73,6 +74,14 @@ class InquiryRepository(Protocol):
 class VisitRepository(Protocol):
     async def add(self, visit: Visit) -> None: ...
 
+    async def exists_for_booking(self, booking_id: UUID) -> bool: ...
+
 
 class RejectionRepository(Protocol):
     async def add(self, rejection: Rejection) -> None: ...
+
+
+class PaymentRepository(Protocol):
+    async def add(self, payment: Payment) -> None: ...
+
+    async def list_by_booking(self, booking_id: UUID) -> list[Payment]: ...
