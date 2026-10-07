@@ -12,6 +12,7 @@ from base_of_wellness.domain import (
     Entity,
     Inquiry,
     InquiryStatus,
+    Payment,
     Rejection,
     Room,
     Service,
@@ -34,6 +35,7 @@ class MemoryStore:
     inquiries: dict[UUID, Inquiry] = field(default_factory=dict)
     visits: dict[UUID, Visit] = field(default_factory=dict)
     rejections: dict[UUID, Rejection] = field(default_factory=dict)
+    payments: dict[UUID, Payment] = field(default_factory=dict)
 
 
 def _alive[T: Entity](items: dict[UUID, T], item_id: UUID) -> T | None:
@@ -155,6 +157,12 @@ class MemoryVisitRepository:
     async def add(self, visit: Visit) -> None:
         self._items[visit.id] = visit
 
+    async def exists_for_booking(self, booking_id: UUID) -> bool:
+        return any(
+            visit.booking_id == booking_id and not visit.is_deleted
+            for visit in self._items.values()
+        )
+
 
 class MemoryRejectionRepository:
     def __init__(self, items: dict[UUID, Rejection]) -> None:
@@ -162,6 +170,21 @@ class MemoryRejectionRepository:
 
     async def add(self, rejection: Rejection) -> None:
         self._items[rejection.id] = rejection
+
+
+class MemoryPaymentRepository:
+    def __init__(self, items: dict[UUID, Payment]) -> None:
+        self._items = items
+
+    async def add(self, payment: Payment) -> None:
+        self._items[payment.id] = payment
+
+    async def list_by_booking(self, booking_id: UUID) -> list[Payment]:
+        return [
+            payment
+            for payment in self._items.values()
+            if payment.booking_id == booking_id and not payment.is_deleted
+        ]
 
 
 class MemoryUnitOfWork:
@@ -179,6 +202,7 @@ class MemoryUnitOfWork:
     inquiries: MemoryInquiryRepository
     visits: MemoryVisitRepository
     rejections: MemoryRejectionRepository
+    payments: MemoryPaymentRepository
 
     def __init__(self, store: MemoryStore) -> None:
         self._store = store
@@ -214,3 +238,4 @@ class MemoryUnitOfWork:
         self.inquiries = MemoryInquiryRepository(self._work.inquiries)
         self.visits = MemoryVisitRepository(self._work.visits)
         self.rejections = MemoryRejectionRepository(self._work.rejections)
+        self.payments = MemoryPaymentRepository(self._work.payments)
