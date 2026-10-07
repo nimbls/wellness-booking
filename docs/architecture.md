@@ -15,7 +15,11 @@ pyproject.toml
 src/base_of_wellness/     пакет модуля, src-layout
 src/base_of_wellness_api/ HTTP API операторов и CLI — точка сборки (ADR-0046)
 tests/                    зеркалит структуру пакета
+frontend/                 веб-интерфейс оператора: React, Vite, Mantine (ADR-0049, ADR-0050)
 ```
+
+Веб-интерфейс ходит только в HTTP API. Типы клиента — `frontend/src/api/schema.ts`,
+генерируются из `frontend/openapi.json`, который выгружает команда `openapi`.
 
 ## Слои
 

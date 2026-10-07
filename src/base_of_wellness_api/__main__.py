@@ -2,23 +2,27 @@
 
 - `serve` — HTTP API для операторов (ADR-0044).
 - `generate-slots`, `mark-overdue` — регулярные команды для cron (ADR-0023, ADR-0046).
+- `openapi` — схема API в файл, из неё генерируются типы веб-интерфейса (ADR-0049).
 """
 
 import argparse
 import asyncio
+import json
 import os
 import sys
 from collections.abc import Mapping
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
+from pathlib import Path
 
 import uvicorn
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from base_of_wellness import application
 from base_of_wellness.adapters.db import SqlUnitOfWork
+from base_of_wellness.adapters.memory import MemoryStore, MemoryUnitOfWork
 from base_of_wellness.domain import utcnow
 from base_of_wellness_api import config
-from base_of_wellness_api.app import create_app_from_env
+from base_of_wellness_api.app import create_app, create_app_from_env
 
 
 def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) -> int:
@@ -27,6 +31,8 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) ->
     try:
         if args.command == "serve":
             uvicorn.run(create_app_from_env(env), host=args.host, port=args.port)
+        elif args.command == "openapi":
+            _write_openapi(args.output)
         elif args.command == "generate-slots":
             asyncio.run(_generate_slots(env, days=args.days, date_to=args.date_to))
         else:
@@ -53,6 +59,9 @@ def _parser() -> argparse.ArgumentParser:
     horizon.add_argument("--date-to", type=date.fromisoformat, help="последняя дата, ГГГГ-ММ-ДД")
 
     commands.add_parser("mark-overdue", help="перевести просроченные заявки в overdue")
+
+    openapi = commands.add_parser("openapi", help="схема API в формате OpenAPI")
+    openapi.add_argument("--output", type=Path, required=True, help="путь к JSON-файлу")
     return parser
 
 
@@ -61,6 +70,14 @@ def _days(raw: str) -> int:
     if days < 0:
         raise argparse.ArgumentTypeError("число дней не может быть отрицательным")
     return days
+
+
+def _write_openapi(output: Path) -> None:
+    """Схема не зависит от хранилища, токенов и пояса — приложение собирается без БД."""
+    store = MemoryStore()
+    app = create_app(uow_factory=lambda: MemoryUnitOfWork(store), operator_tokens={}, tz=UTC)
+    text = json.dumps(app.openapi(), ensure_ascii=False, indent=2)
+    output.write_text(text + "\n", encoding="utf-8", newline="\n")
 
 
 async def _generate_slots(

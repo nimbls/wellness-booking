@@ -17,6 +17,15 @@ Python 3.12+, uv, PostgreSQL, SQLAlchemy 2.0 + Alembic, async-сценарии.
 Перед завершением задачи прогоняй все четыре команды. CI (`.github/workflows/ci.yml`)
 выполняет их же на каждый push в `master` и pull request.
 
+Веб-интерфейс оператора — `frontend/` (ADR-0049, ADR-0050), Node из `frontend/.nvmrc`,
+команды — из `frontend/`:
+
+- Зависимости: `npm ci`
+- Линтер и сборка с проверкой типов: `npm run lint`, `npm run build`
+- Менялись схемы или эндпоинты API — в том же изменении из корня
+  `uv run python -m base_of_wellness_api openapi --output frontend/openapi.json`, затем
+  в `frontend/` `npm run gen:api`. Иначе CI падает.
+
 ## Сессия
 
 - В начале: `git fetch --prune origin` и сверка с `origin/master` — локальный `master`
