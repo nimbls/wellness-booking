@@ -1,7 +1,7 @@
 from typing import Protocol
 from uuid import UUID
 
-from base_of_wellness.domain import Booking, Client, Inquiry, Service, Slot
+from base_of_wellness.domain import Booking, Client, Inquiry, Service, Slot, Visit
 
 # Чтение не возвращает удалённые записи (ADR-0016). get_for_update держит запись
 # заблокированной до конца транзакции (ADR-0032).
@@ -12,7 +12,11 @@ class SlotRepository(Protocol):
 
 
 class BookingRepository(Protocol):
+    async def get_for_update(self, booking_id: UUID) -> Booking | None: ...
+
     async def add(self, booking: Booking) -> None: ...
+
+    async def update(self, booking: Booking) -> None: ...
 
     async def count_occupying(self, slot_id: UUID) -> int: ...
 
@@ -29,3 +33,7 @@ class InquiryRepository(Protocol):
     async def get_for_update(self, inquiry_id: UUID) -> Inquiry | None: ...
 
     async def update(self, inquiry: Inquiry) -> None: ...
+
+
+class VisitRepository(Protocol):
+    async def add(self, visit: Visit) -> None: ...
