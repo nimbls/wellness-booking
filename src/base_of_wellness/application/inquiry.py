@@ -97,12 +97,18 @@ async def mark_overdue_inquiries(
 
 
 async def list_inquiries(
-    uow: UnitOfWork, *, statuses: Collection[InquiryStatus]
+    uow: UnitOfWork,
+    *,
+    statuses: Collection[InquiryStatus],
+    created_from: datetime | None = None,
+    created_before: datetime | None = None,
 ) -> list[InquiryEntry]:
-    """Оператор разбирает заявки в статусах `statuses`, сначала самые старые (ADR-0048).
-    Ничего не меняет."""
+    """Оператор разбирает заявки в статусах `statuses`, созданные в `[created_from,
+    created_before)`, сначала самые старые (ADR-0048, ADR-0056). Ничего не меняет."""
     async with uow:
-        inquiries = await uow.inquiries.list_by_statuses(statuses)
+        inquiries = await uow.inquiries.list_by_statuses(
+            statuses, created_from=created_from, created_before=created_before
+        )
         clients = {
             client.id: client
             for client in await uow.clients.list_by_ids({i.client_id for i in inquiries})

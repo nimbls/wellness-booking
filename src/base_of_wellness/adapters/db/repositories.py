@@ -387,8 +387,20 @@ class SqlInquiryRepository:
     async def update(self, inquiry: Inquiry) -> None:
         await self._rows.update(inquiry)
 
-    async def list_by_statuses(self, statuses: Collection[InquiryStatus]) -> list[Inquiry]:
-        return await self._rows.find(self._rows.column("status").in_(set(statuses)))
+    async def list_by_statuses(
+        self,
+        statuses: Collection[InquiryStatus],
+        *,
+        created_from: datetime | None = None,
+        created_before: datetime | None = None,
+    ) -> list[Inquiry]:
+        created_at = self._rows.column("created_at")
+        conditions: list[ColumnElement[bool]] = [self._rows.column("status").in_(set(statuses))]
+        if created_from is not None:
+            conditions.append(created_at >= created_from)
+        if created_before is not None:
+            conditions.append(created_at < created_before)
+        return await self._rows.find(*conditions)
 
 
 class SqlVisitRepository:
