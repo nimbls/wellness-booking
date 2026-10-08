@@ -436,10 +436,13 @@ def create_app(
 
     @router.get("/clients/search")
     async def search_clients(
-        uow: Uow, q: Annotated[str, Query(min_length=2, max_length=200)]
+        uow: Uow,
+        q: Annotated[str | None, Query(min_length=2, max_length=200)] = None,
+        offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
     ) -> list[ClientBriefOut]:
-        """Часть телефона и части ФИО в одной строке, до 20 клиентов (ADR-0055)."""
-        clients = await application.search_clients(uow, query=q)
+        """Часть телефона и части ФИО в одной строке, до 20 клиентов (ADR-0055). Без `q` —
+        все клиенты по алфавиту ФИО, по 50 за запрос (ADR-0059)."""
+        clients = await application.search_clients(uow, query=q, offset=offset)
         return [ClientBriefOut.model_validate(client) for client in clients]
 
     @router.get("/clients/{client_id}")

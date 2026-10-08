@@ -572,7 +572,8 @@ export interface paths {
         };
         /**
          * Search Clients
-         * @description Часть телефона и части ФИО в одной строке, до 20 клиентов (ADR-0055).
+         * @description Часть телефона и части ФИО в одной строке, до 20 клиентов (ADR-0055). Без `q` —
+         *     все клиенты по алфавиту ФИО, по 50 за запрос (ADR-0059).
          */
         get: operations["search_clients_api_v1_clients_search_get"];
         put?: never;
@@ -3101,8 +3102,9 @@ export interface operations {
     };
     search_clients_api_v1_clients_search_get: {
         parameters: {
-            query: {
-                q: string;
+            query?: {
+                q?: string | null;
+                offset?: number;
             };
             header?: never;
             path?: never;

@@ -1976,7 +1976,7 @@
     "/api/v1/clients/search": {
       "get": {
         "summary": "Search Clients",
-        "description": "Часть телефона и части ФИО в одной строке, до 20 клиентов (ADR-0055).",
+        "description": "Часть телефона и части ФИО в одной строке, до 20 клиентов (ADR-0055). Без `q` —\nвсе клиенты по алфавиту ФИО, по 50 за запрос (ADR-0059).",
         "operationId": "search_clients_api_v1_clients_search_get",
         "security": [
           {
@@ -1987,12 +1987,31 @@
           {
             "name": "q",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": "string",
-              "minLength": 2,
-              "maxLength": 200,
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Q"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
             }
           }
         ],
