@@ -9,4 +9,7 @@ maxretry = 10
 findtime = 10m
 bantime  = 1h
 # Порты 80 и 443 публикует Docker: пакеты к ним идут через forward, а не input.
-banaction = nftables[type=allports, chain=f2b-forward, chain_hook=forward]
+# Своя цепочка: f2b-chain правила sshd висит на input, хук у цепочки не меняется.
+# chain задаётся здесь, а не в banaction: jail.conf передаёт действию chain сам.
+chain     = f2b-forward
+banaction = nftables[type=allports, chain_hook=forward]
