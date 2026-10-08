@@ -1,0 +1,8 @@
+# Регулярные команды модуля (ADR-0023, ADR-0046, ADR-0051), ставится в /etc/cron.d/bow.
+# Время — по часам сервера. Вывод — в системный журнал с меткой bow-cron.
+# generate-slots — после решения OQ-27 (горизонт генерации).
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+5 * * * * root cd /opt/base-of-wellness && docker compose run --rm -T api python -m base_of_wellness_api mark-overdue 2>&1 | logger -t bow-cron
+40 3 * * * root cd /opt/base-of-wellness && docker compose run --rm -T api python -m base_of_wellness_api purge-access-log 2>&1 | logger -t bow-cron
