@@ -24,6 +24,7 @@ class Inquiry(Entity):
     service_id: UUID | None = None
     comment: str | None = None
     status: InquiryStatus = InquiryStatus.NEW
+    created_by_operator_id: UUID | None = None
 
     def is_overdue(self, *, processing_days: int, now: datetime | None = None) -> bool:
         if self.status is not InquiryStatus.NEW:

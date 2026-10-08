@@ -29,9 +29,13 @@ async def create_inquiry(
     room_id: UUID | None = None,
     service_id: UUID | None = None,
     comment: str | None = None,
+    operator_id: UUID | None = None,
     now: datetime | None = None,
 ) -> Inquiry:
     """Клиент оставляет заявку; клиент ищется по телефону (ADR-0015).
+
+    Заявку, принятую по телефону, вносит оператор `operator_id` — он её автор; без
+    оператора клиент оставил заявку сам (ADR-0058).
 
     Найденный клиент не меняется: данные из заявки ему не переносятся (ADR-0036).
     Не найден — создаётся новый клиент с данными из заявки.
@@ -64,6 +68,7 @@ async def create_inquiry(
             room_id=room_id,
             service_id=service_id,
             comment=comment,
+            created_by_operator_id=operator_id,
             created_at=now,
             updated_at=now,
         )

@@ -121,8 +121,10 @@ def create_app(
     router = APIRouter(prefix=PREFIX, dependencies=[Depends(current_operator)])
 
     @router.post("/inquiries", status_code=status.HTTP_201_CREATED)
-    async def create_inquiry(body: InquiryIn, uow: Uow) -> InquiryOut:
-        inquiry = await application.create_inquiry(uow, **body.model_dump())
+    async def create_inquiry(body: InquiryIn, uow: Uow, operator_id: Operator) -> InquiryOut:
+        inquiry = await application.create_inquiry(
+            uow, operator_id=operator_id, **body.model_dump()
+        )
         return InquiryOut.model_validate(inquiry)
 
     @router.post("/inquiries/{inquiry_id}/rejection", status_code=status.HTTP_201_CREATED)

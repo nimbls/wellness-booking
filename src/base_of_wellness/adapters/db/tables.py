@@ -262,6 +262,7 @@ class InquiryRow(EntityRow):
     service_id: Mapped[UUID | None] = _fk("services", nullable=True)
     comment: Mapped[str | None] = mapped_column(Text)
     status: Mapped[InquiryStatus] = mapped_column(StrEnumText(InquiryStatus))
+    created_by_operator_id: Mapped[UUID | None] = _fk("operators", nullable=True)
 
     __table_args__ = (
         _in("status", InquiryStatus),

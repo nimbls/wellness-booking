@@ -966,6 +966,8 @@ export interface components {
             /** Comment */
             comment: string | null;
             status: components["schemas"]["InquiryStatus"];
+            /** Created By Operator Id */
+            created_by_operator_id: string | null;
             client: components["schemas"]["ClientBriefOut"] | null;
         };
         /** InquiryIn */
@@ -1024,6 +1026,8 @@ export interface components {
             /** Comment */
             comment: string | null;
             status: components["schemas"]["InquiryStatus"];
+            /** Created By Operator Id */
+            created_by_operator_id: string | null;
         };
         /**
          * InquiryStatus
