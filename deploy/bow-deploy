@@ -1,0 +1,104 @@
+#!/bin/bash
+# Выкатка образа модуля (ADR-0054). Ставится в /usr/local/sbin/bow-deploy, запускается
+# от root через sudo из bow-deploy-ssh — принудительной команды ключа пользователя
+# deploy (deploy/README.md).
+#
+#   bow-deploy <полный хэш коммита> <пользователь GitHub>
+#
+# В stdin — токен реестра GitHub на время выкатки. На диске он не остаётся.
+#
+# Порядок: образ → статика интерфейса рядом с прежней → дамп БД → миграции → API →
+# переключение интерфейса. Сбой до переключения возвращает release.env и API на
+# прежний образ; миграции не откатываются — для этого дамп.
+
+set -euo pipefail
+
+ROOT=/opt/base-of-wellness
+BOW=$ROOT/bow
+IMAGE=ghcr.io/nimbls/bow-backend
+KEEP_DUMPS=10
+KEEP_UI=3
+
+die() {
+    echo "bow-deploy: $*" >&2
+    exit 2
+}
+
+[[ $# -eq 2 ]] || die "нужны два аргумента: хэш коммита и пользователь GitHub"
+tag=$1
+actor=$2
+[[ $tag =~ ^[0-9a-f]{40}$ ]] || die "нужен полный хэш коммита"
+[[ $actor =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]] || die "неверное имя пользователя GitHub"
+
+exec 9>/run/lock/bow-deploy.lock
+flock -n 9 || die "выкатка уже идёт"
+
+cd "$ROOT"
+
+# Вход в реестр — во временном каталоге, который удаляется после загрузки образа.
+registry=$(mktemp -d)
+trap 'rm -rf "$registry"' EXIT
+DOCKER_CONFIG=$registry docker login ghcr.io -u "$actor" --password-stdin >/dev/null
+DOCKER_CONFIG=$registry docker pull --quiet "$IMAGE:$tag"
+rm -rf "$registry"
+
+# Статика интерфейса: новый выпуск рядом с прежним, nginx пока отдаёт прежний.
+release=$BOW/ui/releases/$tag
+if [[ ! -d $release ]]; then
+    rm -rf "$release.tmp"
+    mkdir -p "$release.tmp"
+    container=$(docker create "$IMAGE:$tag")
+    docker cp --quiet "$container:/srv/ui/app" "$release.tmp/app"
+    docker rm "$container" >/dev/null
+    mv "$release.tmp" "$release"
+fi
+
+previous=$(sed -n 's/^BOW_TAG=//p' "$BOW/release.env" 2>/dev/null || true)
+
+set_release() {
+    printf 'BOW_TAG=%s\n' "$1" >"$BOW/release.env.tmp"
+    mv -f "$BOW/release.env.tmp" "$BOW/release.env"
+}
+
+rollback() {
+    trap - ERR
+    if [[ -n $previous ]]; then
+        set_release "$previous"
+        docker compose up -d api || true
+        echo "bow-deploy: сбой, API возвращён на $previous. Миграции не откатываются," \
+            "дамп до выкатки — $dump" >&2
+    else
+        echo "bow-deploy: сбой первой выкатки, прежнего образа нет" >&2
+    fi
+    exit 1
+}
+
+set_release "$tag"
+dump=
+trap rollback ERR
+
+docker compose up -d --wait postgres
+
+mkdir -p "$BOW/backups"
+dump=$BOW/backups/bow-$(date -u +%Y%m%dT%H%M%SZ)-${previous:-none}.dump
+(umask 077 && docker compose exec -T postgres pg_dump -U bow -d bow -Fc >"$dump")
+
+docker compose run --rm -T api sh -c 'exec alembic -x url="$BOW_DATABASE_URL" upgrade head'
+docker compose up -d --wait api
+
+trap - ERR
+
+ln -sfn "releases/$tag" "$BOW/ui/current.tmp"
+mv -Tf "$BOW/ui/current.tmp" "$BOW/ui/current"
+
+# Уборка: последние дампы, выпуски интерфейса и образы, кроме текущего и прежнего.
+# Выкатка уже прошла, сбой уборки её не отменяет.
+{
+    ls -1t "$BOW"/backups/*.dump | tail -n +$((KEEP_DUMPS + 1)) | xargs -r rm -f --
+    ls -1t -d "$BOW"/ui/releases/*/ | grep -v "/$tag/$" | tail -n +"$KEEP_UI" |
+        xargs -r rm -rf --
+    docker image ls "$IMAGE" --format '{{.Tag}}' | grep -vx -e "$tag" -e "${previous:-none}" |
+        sed "s|^|$IMAGE:|" | xargs -r docker image rm >/dev/null
+} || true
+
+echo "Выкачен $tag"

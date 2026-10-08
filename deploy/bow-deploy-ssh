@@ -1,0 +1,10 @@
+#!/bin/bash
+# Принудительная команда ключа пользователя deploy (ADR-0054), ставится в
+# /usr/local/bin/bow-deploy-ssh. Этим ключом можно только запустить выкатку: shell,
+# переадресация портов и другие команды закрыты в authorized_keys (deploy/README.md).
+# Аргументы проверяет bow-deploy.
+
+set -euo pipefail
+
+read -r -a args <<<"${SSH_ORIGINAL_COMMAND:-}"
+exec sudo -n /usr/local/sbin/bow-deploy "${args[@]}"

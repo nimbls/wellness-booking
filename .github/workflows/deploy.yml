@@ -1,0 +1,76 @@
+name: Deploy
+
+# Выкатка (ADR-0054): образ собирается на каждый push в master, выкатывает его владелец
+# кнопкой «Run workflow». Сервер получает только хэш коммита и токен реестра на время
+# выкатки; ключ SSH открывает на нём одну команду — bow-deploy (deploy/README.md).
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Полный хэш коммита из master; пусто — последний коммит master
+        required: false
+
+env:
+  IMAGE: ghcr.io/nimbls/bow-backend
+
+jobs:
+  image:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: docker build --pull -t "$IMAGE:$GITHUB_SHA" .
+      - run: docker push "$IMAGE:$GITHUB_SHA"
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    concurrency: deploy
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    steps:
+      # Выкатывается только коммит из master, на котором прошёл CI.
+      - name: Check commit
+        id: commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_COMMIT: ${{ inputs.commit }}
+        run: |
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/${INPUT_COMMIT:-master}" --jq .sha)
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...master" --jq .status)
+          case $status in
+            ahead|identical) ;;
+            *) echo "Коммит $commit не из master"; exit 1 ;;
+          esac
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$commit&event=push&status=success" --jq .total_count)
+          if [ "$passed" -eq 0 ]; then
+            echo "CI на $commit не прошёл или ещё идёт"
+            exit 1
+          fi
+          echo "sha=$commit" >> "$GITHUB_OUTPUT"
+      - name: Deploy
+        env:
+          COMMIT: ${{ steps.commit.outputs.sha }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s' "$GITHUB_TOKEN" |
+            ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              "deploy@$DEPLOY_HOST" "$COMMIT $GITHUB_ACTOR"

@@ -61,7 +61,7 @@ const router = createBrowserRouter([
       { path: 'catalog', element: <CatalogPage /> },
     ],
   },
-]);
+], { basename: '/app' });
 
 const root = document.getElementById('root');
 if (!root) {

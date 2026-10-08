@@ -1,0 +1,15 @@
+# В образ попадают только исходники модуля и интерфейса (Dockerfile).
+.git
+.github
+.githooks
+.claude
+.venv
+.mypy_cache
+.pytest_cache
+.ruff_cache
+**/__pycache__
+docs
+tests
+deploy
+frontend/node_modules
+frontend/dist
