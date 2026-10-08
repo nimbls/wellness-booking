@@ -373,3 +373,25 @@ class RejectionRow(EntityRow):
             postgresql_where=text(ALIVE),
         ),
     )
+
+
+class AccessLogEntryRow(Base):
+    """Запись журнала доступа (ADR-0051). Только добавление: без `updated_at` и мягкого
+    удаления, записи старше срока хранения удаляются физически."""
+
+    __tablename__ = "access_log_entries"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    operator_id: Mapped[UUID] = _fk("operators")
+    method: Mapped[str] = mapped_column(Text)
+    path: Mapped[str] = mapped_column(Text)
+    query: Mapped[str | None] = mapped_column(Text)
+    status_code: Mapped[int] = mapped_column(SmallInteger)
+    ip: Mapped[str | None] = mapped_column(Text)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+
+    __table_args__ = (
+        Index("ix_access_log_entries_at", "at"),
+        Index("ix_access_log_entries_operator_id_at", "operator_id", "at"),
+    )

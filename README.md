@@ -60,10 +60,17 @@ uv run alembic -x url="$BOW_DATABASE_URL" upgrade head
 uv run python -m base_of_wellness_api serve --host 0.0.0.0 --port 8000
 uv run python -m base_of_wellness_api generate-slots --days 28
 uv run python -m base_of_wellness_api mark-overdue
+uv run python -m base_of_wellness_api purge-access-log
 ```
 
-Эндпоинты — под `/api/v1`, описание — `/docs`. Запрос — с заголовком
-`Authorization: Bearer <токен>`.
+Эндпоинты — под `/api/v1`. Запрос — с заголовком `Authorization: Bearer <токен>`.
+Описание API (`/docs`) открыто только с `serve --docs` — для разработки, не в работе
+(ADR-0051).
+
+Каждый запрос с токеном пишется в журнал доступа (`access_log_entries`), записи
+старше года удаляет `purge-access-log`. За прокси настоящий IP берётся из заголовков
+только от адресов из `FORWARDED_ALLOW_IPS` (переменная uvicorn, по умолчанию
+`127.0.0.1`).
 
 ## Веб-интерфейс оператора
 

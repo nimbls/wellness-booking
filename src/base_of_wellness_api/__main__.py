@@ -2,7 +2,9 @@
 
 - `serve` — HTTP API для операторов (ADR-0044).
 - `generate-slots`, `mark-overdue` — регулярные команды для cron (ADR-0023, ADR-0046).
-- `openapi` — схема API в файл, из неё генерируются типы веб-интерфейса (ADR-0049).
+- `purge-access-log` — удаление записей журнала доступа старше срока хранения, для cron
+  (ADR-0051).
+- `openapi` — схема API в файл, из неё генерируются типы веб-интерфейса (ADR-0050).
 """
 
 import argparse
@@ -18,10 +20,11 @@ import uvicorn
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from base_of_wellness import application
-from base_of_wellness.adapters.db import SqlUnitOfWork
-from base_of_wellness.adapters.memory import MemoryStore, MemoryUnitOfWork
+from base_of_wellness.adapters.db import SqlAccessLog, SqlUnitOfWork
+from base_of_wellness.adapters.memory import MemoryAccessLog, MemoryStore, MemoryUnitOfWork
 from base_of_wellness.domain import utcnow
 from base_of_wellness_api import config
+from base_of_wellness_api.access_log import RETENTION
 from base_of_wellness_api.app import create_app, create_app_from_env
 
 
@@ -30,11 +33,13 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) ->
     args = _parser().parse_args(argv)
     try:
         if args.command == "serve":
-            uvicorn.run(create_app_from_env(env), host=args.host, port=args.port)
+            uvicorn.run(create_app_from_env(env, docs=args.docs), host=args.host, port=args.port)
         elif args.command == "openapi":
             _write_openapi(args.output)
         elif args.command == "generate-slots":
             asyncio.run(_generate_slots(env, days=args.days, date_to=args.date_to))
+        elif args.command == "purge-access-log":
+            asyncio.run(_purge_access_log(env))
         else:
             asyncio.run(_mark_overdue(env))
     except config.ConfigError as error:
@@ -50,6 +55,9 @@ def _parser() -> argparse.ArgumentParser:
     serve = commands.add_parser("serve", help="HTTP API для операторов")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument(
+        "--docs", action="store_true", help="открыть /docs и /openapi.json — только для разработки"
+    )
 
     generate = commands.add_parser(
         "generate-slots", help="слоты из правил расписания с сегодняшней местной даты"
@@ -59,6 +67,7 @@ def _parser() -> argparse.ArgumentParser:
     horizon.add_argument("--date-to", type=date.fromisoformat, help="последняя дата, ГГГГ-ММ-ДД")
 
     commands.add_parser("mark-overdue", help="перевести просроченные заявки в overdue")
+    commands.add_parser("purge-access-log", help="удалить записи журнала доступа старше года")
 
     openapi = commands.add_parser("openapi", help="схема API в формате OpenAPI")
     openapi.add_argument("--output", type=Path, required=True, help="путь к JSON-файлу")
@@ -73,9 +82,15 @@ def _days(raw: str) -> int:
 
 
 def _write_openapi(output: Path) -> None:
-    """Схема не зависит от хранилища, токенов и пояса — приложение собирается без БД."""
+    """Схема не зависит от хранилища, журнала, токенов и пояса — приложение собирается
+    без БД."""
     store = MemoryStore()
-    app = create_app(uow_factory=lambda: MemoryUnitOfWork(store), operator_tokens={}, tz=UTC)
+    app = create_app(
+        uow_factory=lambda: MemoryUnitOfWork(store),
+        operator_tokens={},
+        tz=UTC,
+        access_log=MemoryAccessLog(),
+    )
     text = json.dumps(app.openapi(), ensure_ascii=False, indent=2)
     output.write_text(text + "\n", encoding="utf-8", newline="\n")
 
@@ -112,6 +127,17 @@ async def _mark_overdue(env: Mapping[str, str]) -> None:
     finally:
         await engine.dispose()
     print(f"Заявок переведено в overdue: {len(marked)}")
+
+
+async def _purge_access_log(env: Mapping[str, str]) -> None:
+    engine = create_async_engine(config.database_url(env))
+    try:
+        purged = await SqlAccessLog(
+            async_sessionmaker(engine, expire_on_commit=False)
+        ).purge_before(utcnow() - RETENTION)
+    finally:
+        await engine.dispose()
+    print(f"Удалено записей журнала доступа: {purged}")
 
 
 if __name__ == "__main__":

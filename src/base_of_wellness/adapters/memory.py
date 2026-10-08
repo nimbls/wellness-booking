@@ -366,3 +366,44 @@ class MemoryUnitOfWork:
         self.visits = MemoryVisitRepository(self._work.visits)
         self.rejections = MemoryRejectionRepository(self._work.rejections)
         self.payments = MemoryPaymentRepository(self._work.payments)
+
+
+@dataclass(frozen=True)
+class MemoryAccessLogEntry:
+    at: datetime
+    operator_id: UUID
+    method: str
+    path: str
+    query: str | None
+    status_code: int
+    ip: str | None
+    user_agent: str | None
+
+
+class MemoryAccessLog:
+    """Журнал доступа операторов в памяти (ADR-0051)."""
+
+    def __init__(self) -> None:
+        self.entries: list[MemoryAccessLogEntry] = []
+
+    async def write(
+        self,
+        *,
+        at: datetime,
+        operator_id: UUID,
+        method: str,
+        path: str,
+        query: str | None,
+        status_code: int,
+        ip: str | None,
+        user_agent: str | None,
+    ) -> None:
+        self.entries.append(
+            MemoryAccessLogEntry(at, operator_id, method, path, query, status_code, ip, user_agent)
+        )
+
+    async def purge_before(self, moment: datetime) -> int:
+        kept = [entry for entry in self.entries if entry.at >= moment]
+        purged = len(self.entries) - len(kept)
+        self.entries = kept
+        return purged
