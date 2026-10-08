@@ -33,6 +33,8 @@ from base_of_wellness_api.schemas import (
     CapacityIn,
     CatalogOut,
     ClientBookingOut,
+    ClientBriefOut,
+    ClientIn,
     ClientOut,
     DiscountIn,
     ErrorOut,
@@ -406,10 +408,24 @@ def create_app(
         )
         return PaymentOut.model_validate(payment)
 
+    @router.post("/clients", status_code=status.HTTP_201_CREATED)
+    async def create_client(body: ClientIn, uow: Uow) -> ClientOut:
+        """Телефон уже у другого клиента — 409 (ADR-0055)."""
+        client = await application.create_client(uow, **body.model_dump())
+        return ClientOut.model_validate(client)
+
     @router.get("/clients")
     async def find_client(uow: Uow, phone: Annotated[str, Query(max_length=32)]) -> ClientOut:
         client = await application.find_client_by_phone(uow, phone=phone)
         return ClientOut.model_validate(client)
+
+    @router.get("/clients/search")
+    async def search_clients(
+        uow: Uow, q: Annotated[str, Query(min_length=2, max_length=200)]
+    ) -> list[ClientBriefOut]:
+        """Часть телефона и части ФИО в одной строке, до 20 клиентов (ADR-0055)."""
+        clients = await application.search_clients(uow, query=q)
+        return [ClientBriefOut.model_validate(client) for client in clients]
 
     @router.get("/clients/{client_id}")
     async def get_client(client_id: UUID, uow: Uow) -> ClientOut:

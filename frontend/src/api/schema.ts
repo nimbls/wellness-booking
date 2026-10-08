@@ -550,6 +550,30 @@ export interface paths {
         /** Find Client */
         get: operations["find_client_api_v1_clients_get"];
         put?: never;
+        /**
+         * Create Client
+         * @description Телефон уже у другого клиента — 409 (ADR-0055).
+         */
+        post: operations["create_client_api_v1_clients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Clients
+         * @description Часть телефона и части ФИО в одной строке, до 20 клиентов (ADR-0055).
+         */
+        get: operations["search_clients_api_v1_clients_search_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -835,6 +859,24 @@ export interface components {
             phone: string;
             /** Anonymized At */
             anonymized_at: string | null;
+        };
+        /**
+         * ClientIn
+         * @description Новый клиент без заявки; телефон занят — 409 (ADR-0055).
+         */
+        ClientIn: {
+            /** Phone */
+            phone: string;
+            /** Full Name */
+            full_name: string;
+            /** Email */
+            email?: string | null;
+            /** Reason For Visit */
+            reason_for_visit?: string | null;
+            /** Health Notes */
+            health_notes?: string | null;
+            /** Internal Notes */
+            internal_notes?: string | null;
         };
         /** ClientOut */
         ClientOut: {
@@ -3003,6 +3045,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_client_api_v1_clients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_clients_api_v1_clients_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientBriefOut"][];
                 };
             };
             /** @description Validation Error */

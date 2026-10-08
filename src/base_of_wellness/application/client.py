@@ -1,10 +1,27 @@
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from base_of_wellness.application.errors import NotFound
-from base_of_wellness.domain import Booking, Client, Slot, normalize_phone, utcnow
+from base_of_wellness.application.errors import Conflict, NotFound
+from base_of_wellness.domain import (
+    Booking,
+    Client,
+    Slot,
+    normalize_phone,
+    phone_digits,
+    utcnow,
+)
 from base_of_wellness.ports import UnitOfWork
+
+SEARCH_LIMIT = 20
+
+_WORDS = re.compile(r"[^\W\d_]+")
+
+
+class ClientPhoneTaken(Conflict):
+    """Клиент с этим телефоном уже есть: оператор выбирает его, а не заводит второго
+    (ADR-0055)."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -35,6 +52,59 @@ async def anonymize_client(
         await uow.clients.update(client)
         await uow.commit()
     return client
+
+
+async def create_client(
+    uow: UnitOfWork,
+    *,
+    phone: str,
+    full_name: str,
+    email: str | None = None,
+    reason_for_visit: str | None = None,
+    health_notes: str | None = None,
+    internal_notes: str | None = None,
+    now: datetime | None = None,
+) -> Client:
+    """Оператор заводит клиента без заявки, например чтобы сразу записать (ADR-0018,
+    ADR-0055). Телефон занят — `ClientPhoneTaken`, найденный клиент не подставляется."""
+    now = now or utcnow()
+    client = Client(
+        full_name=full_name,
+        phone=phone,
+        email=email,
+        reason_for_visit=reason_for_visit,
+        health_notes=health_notes,
+        internal_notes=internal_notes,
+        created_at=now,
+        updated_at=now,
+    )
+    async with uow:
+        if await uow.clients.get_by_phone(client.phone) is not None:
+            raise ClientPhoneTaken(f"Клиент с телефоном {client.phone} уже есть")
+        await uow.clients.add(client)
+        await uow.commit()
+    return client
+
+
+async def search_clients(uow: UnitOfWork, *, query: str) -> list[Client]:
+    """Оператор ищет клиента по части телефона и частям ФИО в одной строке (ADR-0055).
+
+    Цифры запроса склеиваются в часть телефона: `8 916 123-45-67` найдёт `+79161234567`.
+    Каждое слово из букв должно входить в `full_name` без учёта регистра и разницы «ё»
+    и «е». Обезличенные не находятся. Не больше `SEARCH_LIMIT` клиентов по алфавиту.
+    """
+    digits = phone_digits(query)
+    words = [_fold(word) for word in _WORDS.findall(query)]
+    if not digits and not words:
+        return []
+    async with uow:
+        return await uow.clients.search(
+            phone_part=digits or None, name_parts=words, limit=SEARCH_LIMIT
+        )
+
+
+def _fold(text: str) -> str:
+    return text.lower().replace("ё", "е")
 
 
 async def find_client_by_phone(uow: UnitOfWork, *, phone: str) -> Client:
