@@ -37,7 +37,7 @@ from base_of_wellness.domain.payment import (
     ensure_stage_allowed,
     paid_total,
 )
-from base_of_wellness.domain.phone import normalize_phone
+from base_of_wellness.domain.phone import normalize_phone, phone_digits
 from base_of_wellness.domain.rejection import Rejection
 from base_of_wellness.domain.schedule import (
     ScheduleException,
@@ -105,6 +105,7 @@ __all__ = [
     "new_id",
     "normalize_phone",
     "paid_total",
+    "phone_digits",
     "utcnow",
     "validate_discount",
     "validate_price",

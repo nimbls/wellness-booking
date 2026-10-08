@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api, unwrap } from './client';
+import { api, type Schemas, unwrap } from './client';
 
 export interface SlotFilters {
   roomId: string | null;
@@ -14,6 +14,7 @@ export const queryKeys = {
   slotList: (dateFrom: string, dateTo: string, filters: SlotFilters) =>
     ['slots', 'list', dateFrom, dateTo, filters.roomId, filters.specialistId] as const,
   slot: (slotId: string) => ['slots', 'one', slotId] as const,
+  clientSearch: (query: string) => ['clients', 'search', query] as const,
 };
 
 /** Счётчики для значков навигации (ADR-0048); обновляются раз в минуту. */
@@ -101,6 +102,33 @@ export function useMarkNoShow() {
           body: { reason },
         }),
       ),
+    onSuccess: invalidate,
+  });
+}
+
+/** Клиенты по части телефона и частям ФИО (ADR-0055); запрос короче двух знаков не идёт. */
+export function useClientSearch(query: string) {
+  return useQuery({
+    queryKey: queryKeys.clientSearch(query),
+    queryFn: () => unwrap(api.GET('/api/v1/clients/search', { params: { query: { q: query } } })),
+    enabled: query.length >= 2,
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** Телефон занят — 409, `ApiError` с `error === 'ClientPhoneTaken'` (ADR-0055). */
+export function useCreateClient() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas['ClientIn']) => unwrap(api.POST('/api/v1/clients', { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['clients'] }),
+  });
+}
+
+export function useBookSlot() {
+  const invalidate = useInvalidateBookings();
+  return useMutation({
+    mutationFn: (body: Schemas['BookingIn']) => unwrap(api.POST('/api/v1/bookings', { body })),
     onSuccess: invalidate,
   });
 }

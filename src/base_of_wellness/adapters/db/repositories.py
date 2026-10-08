@@ -76,13 +76,17 @@ class _Rows[T: Entity]:
         *where: ColumnElement[bool],
         for_update: bool = False,
         with_deleted: bool = False,
+        order_by: tuple[ColumnElement[Any], ...] = (),
+        limit: int | None = None,
     ) -> list[T]:
         query = select(self._table).where(*where)
         if not with_deleted:
             query = query.where(self.alive)
         if for_update:
             query = query.with_for_update()
-        query = query.order_by(self.column("created_at"), self.column("id"))
+        query = query.order_by(*order_by, self.column("created_at"), self.column("id"))
+        if limit is not None:
+            query = query.limit(limit)
         result = await self._session.execute(query)
         return [self._entity(**row) for row in result.mappings()]
 
@@ -282,6 +286,19 @@ class SqlClientRepository:
             self._rows.column("anonymized_at").is_(None),
         )
         return found[0] if found else None
+
+    async def search(
+        self, *, phone_part: str | None, name_parts: Collection[str], limit: int
+    ) -> list[Client]:
+        # Части — только цифры или только буквы (`search_clients`): знаков LIKE в них нет.
+        name = func.replace(func.lower(self._rows.column("full_name")), "ё", "е")
+        where: list[ColumnElement[bool]] = [self._rows.column("anonymized_at").is_(None)]
+        if phone_part is not None:
+            where.append(self._rows.column("phone").contains(phone_part))
+        where.extend(name.contains(part) for part in name_parts)
+        return await self._rows.find(
+            *where, order_by=(self._rows.column("full_name"),), limit=limit
+        )
 
     async def add(self, client: Client) -> None:
         await self._rows.add(client)

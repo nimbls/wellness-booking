@@ -26,10 +26,13 @@ from base_of_wellness.application.catalog import (
 )
 from base_of_wellness.application.client import (
     ClientBooking,
+    ClientPhoneTaken,
     anonymize_client,
+    create_client,
     find_client_by_phone,
     get_client,
     list_client_bookings,
+    search_clients,
 )
 from base_of_wellness.application.errors import ApplicationError, Conflict, NotFound
 from base_of_wellness.application.inquiry import (
@@ -70,6 +73,7 @@ __all__ = [
     "BookingDetails",
     "Catalog",
     "ClientBooking",
+    "ClientPhoneTaken",
     "Conflict",
     "InquiryEntry",
     "NotFound",
@@ -85,6 +89,7 @@ __all__ = [
     "cancel_slot",
     "change_booking_price",
     "change_slot_capacity",
+    "create_client",
     "create_inquiry",
     "create_room",
     "create_schedule_exception",
@@ -117,6 +122,7 @@ __all__ = [
     "refund_payment",
     "reject_inquiry",
     "replace_schedule_rule",
+    "search_clients",
     "set_booking_discount",
     "unlink_room_specialist",
     "unlink_specialist_service",

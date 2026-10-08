@@ -59,6 +59,17 @@ class InquiryIn(Request):
     comment: Note | None = None
 
 
+class ClientIn(Request):
+    """Новый клиент без заявки; телефон занят — 409 (ADR-0055)."""
+
+    phone: Phone
+    full_name: Annotated[str, Field(min_length=1, max_length=200)]
+    email: Email | None = None
+    reason_for_visit: Note | None = None
+    health_notes: Note | None = None
+    internal_notes: Note | None = None
+
+
 class ReasonIn(Request):
     reason: Note
 

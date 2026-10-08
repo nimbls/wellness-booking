@@ -135,6 +135,14 @@ class ClientRepository(Protocol):
         """Клиент с нормализованным телефоном `phone`, обезличенные не ищутся (ADR-0016)."""
         ...
 
+    async def search(
+        self, *, phone_part: str | None, name_parts: Collection[str], limit: int
+    ) -> list[Client]:
+        """Не больше `limit` клиентов по алфавиту `full_name`, обезличенные не ищутся.
+        В телефоне есть цифры `phone_part`; каждая из `name_parts` — в нижнем регистре,
+        «ё» заменена на «е» — входит в `full_name`, приведённое так же (ADR-0055)."""
+        ...
+
     async def add(self, client: Client) -> None: ...
 
     async def update(self, client: Client) -> None: ...
