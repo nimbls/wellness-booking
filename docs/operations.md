@@ -16,9 +16,9 @@
 - Снаружи слушают только 22, 80, 443 (`ss -tlnp`). Postgres и API наружу не опубликованы.
 - SSH: только ключи, пароли выключены. Вход пока под `root`, отдельного администратора
   нет (`docs/status.md`, п. 5).
-- fail2ban 1.0.2, правило `sshd` — `/etc/fail2ban/jail.d/bow-sshd.local`: 5 неудачных
-  попыток за 10 минут — бан на 1 час (nftables). Подбор паролей к SSH идёт постоянно:
-  больше тысячи строк в сутки. Состояние — `fail2ban-client status sshd`, снять бан —
+- fail2ban 1.0.2, правило `sshd` — `/etc/fail2ban/jail.d/bow-sshd.local` (копия —
+  `deploy/fail2ban/`): 5 неудачных попыток за 10 минут — бан на 1 час (nftables).
+  Подбор паролей к SSH идёт постоянно: больше тысячи строк в сутки. Состояние — `fail2ban-client status sshd`, снять бан —
   `fail2ban-client set sshd unbanip <IP>`.
 - В Ubuntu 24.04 служба называется `ssh.service`, а фильтр `sshd` по умолчанию читает
   журнал `sshd.service` и ничего не видит. Поэтому `journalmatch` в `bow-sshd.local`

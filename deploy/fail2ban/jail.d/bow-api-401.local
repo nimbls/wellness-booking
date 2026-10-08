@@ -1,0 +1,12 @@
+# Base of Wellness: подбор токена к API (ADR-0051). Лог пишет nginx из
+# deploy/nginx/bow-locations.conf, в нём только ответы 401.
+[bow-api-401]
+enabled  = true
+filter   = bow-api-401
+logpath  = /opt/base-of-wellness/bow/nginx-log/api-401.log
+backend  = polling
+maxretry = 10
+findtime = 10m
+bantime  = 1h
+# Порты 80 и 443 публикует Docker: пакеты к ним идут через forward, а не input.
+banaction = nftables[type=allports, chain=f2b-forward, chain_hook=forward]
