@@ -3076,6 +3076,16 @@
                 "type": "null"
               }
             ]
+          },
+          "created_by_operator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatorBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3090,7 +3100,8 @@
           "comment",
           "status",
           "created_by_operator_id",
-          "client"
+          "client",
+          "created_by_operator"
         ],
         "title": "InquiryEntryOut"
       },
@@ -3327,6 +3338,26 @@
           "rejected"
         ],
         "title": "InquiryStatus"
+      },
+      "OperatorBriefOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name"
+        ],
+        "title": "OperatorBriefOut",
+        "description": "Оператор в списках: кто внёс заявку (ADR-0059)."
       },
       "PaymentIn": {
         "properties": {

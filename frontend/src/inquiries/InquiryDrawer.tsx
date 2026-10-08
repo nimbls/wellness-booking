@@ -101,6 +101,7 @@ function InquiryDetails({ inquiry }: { inquiry: Inquiry }) {
       <Group justify="space-between">
         <Text size="sm" c="dimmed">
           Оставлена {dayjs(inquiry.created_at).format('D MMMM YYYY, HH:mm')}
+          {inquiry.created_by_operator && <>, принял {inquiry.created_by_operator.full_name}</>}
         </Text>
         <Badge color={status.color} variant="light">
           {status.label}

@@ -4,16 +4,25 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from base_of_wellness.application.errors import NotFound
-from base_of_wellness.domain import Client, Inquiry, InquiryStatus, normalize_phone, utcnow
+from base_of_wellness.domain import (
+    Client,
+    Inquiry,
+    InquiryStatus,
+    Operator,
+    normalize_phone,
+    utcnow,
+)
 from base_of_wellness.ports import UnitOfWork
 
 
 @dataclass(frozen=True, kw_only=True)
 class InquiryEntry:
-    """Заявка и её клиент. Клиента нет, если он удалён (ADR-0016)."""
+    """Заявка, её клиент и оператор, который её внёс. Клиента нет, если он удалён
+    (ADR-0016); оператора — если клиент оставил заявку сам (ADR-0058, ADR-0059)."""
 
     inquiry: Inquiry
     client: Client | None
+    operator: Operator | None
 
 
 async def create_inquiry(
@@ -118,7 +127,19 @@ async def list_inquiries(
             client.id: client
             for client in await uow.clients.list_by_ids({i.client_id for i in inquiries})
         }
+        operators = {
+            operator.id: operator
+            for operator in await uow.operators.list_by_ids(
+                {i.created_by_operator_id for i in inquiries if i.created_by_operator_id}
+            )
+        }
     return [
-        InquiryEntry(inquiry=inquiry, client=clients.get(inquiry.client_id))
+        InquiryEntry(
+            inquiry=inquiry,
+            client=clients.get(inquiry.client_id),
+            operator=operators.get(inquiry.created_by_operator_id)
+            if inquiry.created_by_operator_id is not None
+            else None,
+        )
         for inquiry in sorted(inquiries, key=lambda inquiry: (inquiry.created_at, inquiry.id))
     ]

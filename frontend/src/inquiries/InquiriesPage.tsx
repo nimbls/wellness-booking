@@ -1,4 +1,16 @@
-import { Alert, Badge, Group, Loader, Paper, Stack, Tabs, Text, Title, UnstyledButton } from '@mantine/core';
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Loader,
+  Paper,
+  Stack,
+  Tabs,
+  Text,
+  Title,
+  UnstyledButton,
+} from '@mantine/core';
 import { DatePickerInput, type DatesRangeValue } from '@mantine/dates';
 import { useMediaQuery } from '@mantine/hooks';
 import dayjs from 'dayjs';
@@ -11,6 +23,7 @@ import { dayKey } from '../calendar/dates';
 import { MOBILE_QUERY } from '../layout/AppLayout';
 import { InquiryDrawer } from './InquiryDrawer';
 import { INQUIRY_STATUS, OPEN_INQUIRY_STATUSES, useInquiryWishes } from './labels';
+import { NewInquiryModal } from './NewInquiryModal';
 
 // Открытая заявка, вкладка и период — в адресе, как слот в календаре: «назад» закрывает
 // заявку, а ссылка открывает тот же список.
@@ -57,7 +70,8 @@ const PERIOD_PRESETS = [
 ];
 
 /** Заявки по статусам и периоду создания, сначала самые старые; вкладка «К разбору» —
- * `new` и `overdue`, по ним бронь или отказ (ADR-0049, ADR-0056). */
+ * `new` и `overdue`, по ним бронь или отказ (ADR-0049, ADR-0056). Заявку, принятую по
+ * телефону, оператор вносит сам (ADR-0059). */
 export function InquiriesPage() {
   const isMobile = useMediaQuery(MOBILE_QUERY) ?? false;
   const [params, setParams] = useSearchParams();
@@ -67,6 +81,7 @@ export function InquiriesPage() {
   const dateTo = params.get(PARAM_TO);
   // Выбран только первый день диапазона — запрос ждёт второго.
   const [draft, setDraft] = useState<DatesRangeValue<string> | null>(null);
+  const [creating, setCreating] = useState(false);
   const {
     data: inquiries,
     isPending,
@@ -123,17 +138,32 @@ export function InquiriesPage() {
     update({ [PARAM_INQUIRY]: null }, true);
   }
 
+  // Новая заявка — `new`: она во вкладке «К разбору» без периода, там и открывается.
+  function openCreated(inquiryId: string) {
+    setCreating(false);
+    setDraft(null);
+    update(
+      { [PARAM_TAB]: null, [PARAM_FROM]: null, [PARAM_TO]: null, [PARAM_INQUIRY]: inquiryId },
+      false,
+    );
+  }
+
   const overdue = inquiries?.filter((inquiry) => inquiry.status === 'overdue').length ?? 0;
 
   return (
     <Stack>
       <Group justify="space-between" align="baseline">
         <Title order={2}>Заявки</Title>
-        {overdue > 0 && (
-          <Text c="red" size="sm">
-            Просрочено: {overdue}
-          </Text>
-        )}
+        <Group gap="md" align="baseline">
+          {overdue > 0 && (
+            <Text c="red" size="sm">
+              Просрочено: {overdue}
+            </Text>
+          )}
+          <Button variant="light" onClick={() => setCreating(true)}>
+            Новая заявка
+          </Button>
+        </Group>
       </Group>
       <Tabs value={tab} onChange={changeTab}>
         <Tabs.List>
@@ -164,6 +194,7 @@ export function InquiriesPage() {
       {inquiries?.map((inquiry) => (
         <InquiryRow key={inquiry.id} inquiry={inquiry} onOpen={openInquiry} />
       ))}
+      {creating && <NewInquiryModal onClose={() => setCreating(false)} onCreated={openCreated} />}
       <InquiryDrawer inquiry={open} isMobile={isMobile} onClose={close} />
     </Stack>
   );
@@ -174,7 +205,7 @@ interface InquiryRowProps {
   onOpen: (inquiryId: string) => void;
 }
 
-/** Заявка в списке: клиент, когда оставлена, пожелания и комментарий. */
+/** Заявка в списке: клиент, когда оставлена, пожелания, комментарий и кто принял. */
 function InquiryRow({ inquiry, onOpen }: InquiryRowProps) {
   const wishes = useInquiryWishes()(inquiry);
   const status = INQUIRY_STATUS[inquiry.status];
@@ -215,6 +246,11 @@ function InquiryRow({ inquiry, onOpen }: InquiryRowProps) {
         {inquiry.comment && (
           <Text size="sm" c="dimmed" mt={4} lineClamp={2}>
             {inquiry.comment}
+          </Text>
+        )}
+        {inquiry.created_by_operator && (
+          <Text size="xs" c="dimmed" mt={4}>
+            Принял: {inquiry.created_by_operator.full_name}
           </Text>
         )}
       </Paper>

@@ -18,6 +18,7 @@ from base_of_wellness.adapters.db.tables import (
     ClientRow,
     EntityRow,
     InquiryRow,
+    OperatorRow,
     PaymentRow,
     RejectionRow,
     RoomRow,
@@ -38,6 +39,7 @@ from base_of_wellness.domain import (
     Entity,
     Inquiry,
     InquiryStatus,
+    Operator,
     Payment,
     Rejection,
     Room,
@@ -365,6 +367,16 @@ class SqlRoomRepository:
 
     async def list(self, *, with_deleted: bool = False) -> list[Room]:
         return await self._rows.find(with_deleted=with_deleted)
+
+
+class SqlOperatorRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._rows = _Rows(session, OperatorRow, Operator)
+
+    async def list_by_ids(self, operator_ids: Collection[UUID]) -> list[Operator]:
+        return await self._rows.find(
+            self._rows.column("id").in_(set(operator_ids)), with_deleted=True
+        )
 
 
 class SqlInquiryRepository:

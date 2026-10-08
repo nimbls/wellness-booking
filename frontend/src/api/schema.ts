@@ -969,6 +969,7 @@ export interface components {
             /** Created By Operator Id */
             created_by_operator_id: string | null;
             client: components["schemas"]["ClientBriefOut"] | null;
+            created_by_operator: components["schemas"]["OperatorBriefOut"] | null;
         };
         /** InquiryIn */
         InquiryIn: {
@@ -1034,6 +1035,19 @@ export interface components {
          * @enum {string}
          */
         InquiryStatus: "new" | "overdue" | "booked" | "rejected";
+        /**
+         * OperatorBriefOut
+         * @description Оператор в списках: кто внёс заявку (ADR-0059).
+         */
+        OperatorBriefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+        };
         /** PaymentIn */
         PaymentIn: {
             stage: components["schemas"]["PaymentStage"];

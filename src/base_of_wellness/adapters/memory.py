@@ -14,6 +14,7 @@ from base_of_wellness.domain import (
     Entity,
     Inquiry,
     InquiryStatus,
+    Operator,
     Payment,
     Rejection,
     Room,
@@ -46,6 +47,7 @@ class MemoryStore:
     visits: dict[UUID, Visit] = field(default_factory=dict)
     rejections: dict[UUID, Rejection] = field(default_factory=dict)
     payments: dict[UUID, Payment] = field(default_factory=dict)
+    operators: dict[UUID, Operator] = field(default_factory=dict)
 
 
 def _alive[T: Entity](items: dict[UUID, T], item_id: UUID) -> T | None:
@@ -233,6 +235,14 @@ class MemoryBookingRepository:
 
     async def list_by_statuses(self, statuses: Collection[BookingStatus]) -> list[Booking]:
         return [booking for booking in _all_alive(self._items) if booking.status in statuses]
+
+
+class MemoryOperatorRepository:
+    def __init__(self, items: dict[UUID, Operator]) -> None:
+        self._items = items
+
+    async def list_by_ids(self, operator_ids: Collection[UUID]) -> list[Operator]:
+        return [self._items[i] for i in set(operator_ids) if i in self._items]
 
 
 class MemoryClientRepository:
@@ -428,6 +438,7 @@ class MemoryUnitOfWork:
     visits: MemoryVisitRepository
     rejections: MemoryRejectionRepository
     payments: MemoryPaymentRepository
+    operators: MemoryOperatorRepository
 
     def __init__(self, store: MemoryStore) -> None:
         self._store = store
@@ -468,6 +479,7 @@ class MemoryUnitOfWork:
         self.visits = MemoryVisitRepository(self._work.visits)
         self.rejections = MemoryRejectionRepository(self._work.rejections)
         self.payments = MemoryPaymentRepository(self._work.payments)
+        self.operators = MemoryOperatorRepository(self._work.operators)
 
 
 @dataclass(frozen=True)

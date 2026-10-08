@@ -160,7 +160,11 @@ def create_app(
         )
         return [
             InquiryEntryOut.model_validate(
-                _with(InquiryOut.model_validate(entry.inquiry), client=entry.client)
+                _with(
+                    InquiryOut.model_validate(entry.inquiry),
+                    client=entry.client,
+                    created_by_operator=entry.operator,
+                )
             )
             for entry in entries
         ]

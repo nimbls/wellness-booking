@@ -8,6 +8,7 @@ from base_of_wellness.adapters.db.repositories import (
     SqlBookingRepository,
     SqlClientRepository,
     SqlInquiryRepository,
+    SqlOperatorRepository,
     SqlPaymentRepository,
     SqlRejectionRepository,
     SqlRoomRepository,
@@ -47,6 +48,7 @@ class SqlUnitOfWork:
     visits: SqlVisitRepository
     rejections: SqlRejectionRepository
     payments: SqlPaymentRepository
+    operators: SqlOperatorRepository
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
@@ -69,6 +71,7 @@ class SqlUnitOfWork:
         self.visits = SqlVisitRepository(session)
         self.rejections = SqlRejectionRepository(session)
         self.payments = SqlPaymentRepository(session)
+        self.operators = SqlOperatorRepository(session)
         return self
 
     async def __aexit__(
