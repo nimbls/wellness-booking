@@ -496,6 +496,21 @@ export function useInquiries(filters: InquiryFilters) {
   });
 }
 
+/** Заявка, принятая по телефону: автор — оператор токена (ADR-0058). Клиент ищется по
+ * телефону, найденный не меняется (ADR-0036) — списки клиентов тоже обновляются. */
+export function useCreateInquiry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas['InquiryIn']) => unwrap(api.POST('/api/v1/inquiries', { body })),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.inquiries }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.alerts }),
+        queryClient.invalidateQueries({ queryKey: ['clients'] }),
+      ]),
+  });
+}
+
 /** Отказ по заявке: заявка уходит из списка, значок навигации уменьшается. Ошибка — тоже
  * повод обновить список: заявку мог уже разобрать другой оператор. */
 export function useRejectInquiry() {

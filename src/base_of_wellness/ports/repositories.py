@@ -9,6 +9,7 @@ from base_of_wellness.domain import (
     Client,
     Inquiry,
     InquiryStatus,
+    Operator,
     Payment,
     Rejection,
     Room,
@@ -222,6 +223,12 @@ class VisitRepository(Protocol):
 
 class RejectionRepository(Protocol):
     async def add(self, rejection: Rejection) -> None: ...
+
+
+class OperatorRepository(Protocol):
+    async def list_by_ids(self, operator_ids: Collection[UUID]) -> list[Operator]:
+        """Операторы по идентификаторам, удалённые тоже: авторство остаётся (ADR-0060)."""
+        ...
 
 
 class PaymentRepository(Protocol):

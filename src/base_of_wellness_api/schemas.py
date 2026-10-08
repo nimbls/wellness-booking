@@ -252,8 +252,18 @@ class InquiryOut(Response):
     created_by_operator_id: UUID | None
 
 
+class OperatorBriefOut(BaseModel):
+    """Оператор в списках: кто внёс заявку (ADR-0060)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    full_name: str
+
+
 class InquiryEntryOut(InquiryOut):
     client: ClientBriefOut | None
+    created_by_operator: OperatorBriefOut | None
 
 
 class SlotOut(Response):
