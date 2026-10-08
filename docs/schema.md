@@ -91,8 +91,8 @@ ADR-0041.
 
 ### inquiries
 
-`client_id` (FK, NOT NULL), `specialist_id`, `room_id`, `service_id` (FK, NULL),
-`comment text NULL`, `status text NOT NULL`.
+`client_id` (FK, NOT NULL), `specialist_id`, `room_id`, `service_id`,
+`created_by_operator_id` (FK, NULL), `comment text NULL`, `status text NOT NULL`.
 
 - `CHECK (status IN ('new', 'overdue', 'booked', 'rejected'))`.
 - Индексы: `client_id`; `created_at WHERE status = 'new'` — `list_new_for_update`.

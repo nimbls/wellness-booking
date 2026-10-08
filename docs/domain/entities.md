@@ -118,6 +118,7 @@
 | `service_id` | FK Service | нет | | ok |
 | `comment` | str | нет | комментарий клиента | ok |
 | `status` | enum | да | `new` \| `overdue` \| `booked` \| `rejected` | ADR-0008 |
+| `created_by_operator_id` | FK Operator | нет | кто внёс заявку; пусто, если клиент оставил её сам | ADR-0058 |
 
 ## Booking — бронь
 

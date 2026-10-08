@@ -3055,6 +3055,18 @@
           "status": {
             "$ref": "#/components/schemas/InquiryStatus"
           },
+          "created_by_operator_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Operator Id"
+          },
           "client": {
             "anyOf": [
               {
@@ -3077,6 +3089,7 @@
           "service_id",
           "comment",
           "status",
+          "created_by_operator_id",
           "client"
         ],
         "title": "InquiryEntryOut"
@@ -3276,6 +3289,18 @@
           },
           "status": {
             "$ref": "#/components/schemas/InquiryStatus"
+          },
+          "created_by_operator_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Operator Id"
           }
         },
         "type": "object",
@@ -3288,7 +3313,8 @@
           "room_id",
           "service_id",
           "comment",
-          "status"
+          "status",
+          "created_by_operator_id"
         ],
         "title": "InquiryOut"
       },

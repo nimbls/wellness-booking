@@ -249,6 +249,7 @@ class InquiryOut(Response):
     service_id: UUID | None
     comment: str | None
     status: InquiryStatus
+    created_by_operator_id: UUID | None
 
 
 class InquiryEntryOut(InquiryOut):
