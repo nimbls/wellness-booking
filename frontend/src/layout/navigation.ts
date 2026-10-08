@@ -2,6 +2,7 @@ import {
   IconAddressBook,
   IconBooks,
   IconCalendar,
+  IconCalendarRepeat,
   IconInbox,
   IconMassage,
   type Icon,
@@ -35,6 +36,7 @@ export const NAV_ITEMS: NavItem[] = [
     urgent: (a) => a.overdue_inquiries > 0,
   },
   { to: '/clients', label: 'Клиенты', icon: IconAddressBook },
+  { to: '/schedule', label: 'Расписание', icon: IconCalendarRepeat },
   { to: '/catalog', label: 'Специалисты и залы', icon: IconBooks },
   { to: '/services', label: 'Услуги', icon: IconMassage },
 ];

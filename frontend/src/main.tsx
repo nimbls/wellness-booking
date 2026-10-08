@@ -18,6 +18,7 @@ import { CatalogPage } from './catalog/CatalogPage';
 import { ClientsPage } from './clients/ClientsPage';
 import { InquiriesPage } from './inquiries/InquiriesPage';
 import { AppLayout } from './layout/AppLayout';
+import { SchedulePage } from './schedule/SchedulePage';
 
 function showError(error: Error) {
   // 401 уже вернул на экран входа (api/client.ts).
@@ -55,6 +56,7 @@ const router = createBrowserRouter([
       },
       { path: 'inquiries', element: <InquiriesPage /> },
       { path: 'clients', element: <ClientsPage /> },
+      { path: 'schedule', element: <SchedulePage /> },
       // Ключи — чтобы при переходе между экранами справочника не переносилась вкладка.
       {
         path: 'catalog',
