@@ -34,5 +34,5 @@ export const NAV_ITEMS: NavItem[] = [
     urgent: (a) => a.overdue_inquiries > 0,
   },
   { to: '/clients', label: 'Клиенты', icon: IconAddressBook },
-  { to: '/catalog', label: 'Справочники', icon: IconBooks },
+  { to: '/catalog', label: 'Специалисты и залы', icon: IconBooks },
 ];

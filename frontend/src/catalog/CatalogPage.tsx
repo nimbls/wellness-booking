@@ -77,7 +77,7 @@ export function CatalogPage() {
 
   return (
     <Stack>
-      <Title order={2}>Справочники</Title>
+      <Title order={2}>Специалисты и залы</Title>
       <Tabs value={section} onChange={(value) => value && setSection(value as Section)}>
         <Tabs.List grow>
           <Tabs.Tab value="specialists">Специалисты ({catalog.specialists.length})</Tabs.Tab>
