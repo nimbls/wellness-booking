@@ -32,6 +32,10 @@ export function NowBlock({ filters, now }: { filters: SlotFilters; now: number }
       {!isPending && ongoing.length === 0 && !next && (
         <Text c="dimmed">Занятий в ближайшую неделю нет</Text>
       )}
+      {/* Без этой строки карточку следующего занятия легко принять за идущее. */}
+      {!isPending && ongoing.length === 0 && next && (
+        <Text c="dimmed">Сейчас занятий нет. Следующее:</Text>
+      )}
       {ongoing.map((slot) => (
         <NowSlot key={slot.id} slot={slot} now={now} badge="Идёт" ongoing />
       ))}
