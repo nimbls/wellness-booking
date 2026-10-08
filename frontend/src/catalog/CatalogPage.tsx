@@ -22,7 +22,7 @@ import { ServiceModal } from './ServiceModal';
 import { SpecialistModal } from './SpecialistModal';
 import { byName } from './sort';
 
-type Section = 'specialists' | 'rooms' | 'services';
+export type Section = 'specialists' | 'rooms' | 'services';
 
 /** Открытая форма: `item === null` — новая запись. */
 type Editing =
@@ -40,17 +40,29 @@ interface Row {
   missing: string | null;
 }
 
+const TAB_LABELS: Record<Section, string> = {
+  specialists: 'Специалисты',
+  rooms: 'Залы',
+  services: 'Услуги',
+};
+
 const ADD_LABELS: Record<Section, string> = {
   specialists: 'Добавить специалиста',
   rooms: 'Добавить зал',
   services: 'Добавить услугу',
 };
 
+interface CatalogPageProps {
+  title: string;
+  /** Разделы справочника на экране; больше одного — вкладки. */
+  sections: [Section, ...Section[]];
+}
+
 /** Залы, специалисты, услуги и связи между ними (ADR-0053). Связи ставятся в карточке
  * специалиста: он — общая сторона обеих связей. */
-export function CatalogPage() {
+export function CatalogPage({ title, sections }: CatalogPageProps) {
   const { data: catalog, isPending, error } = useCatalog();
-  const [section, setSection] = useState<Section>('specialists');
+  const [section, setSection] = useState<Section>(sections[0]);
   const [editing, setEditing] = useState<Editing | null>(null);
 
   if (isPending) {
@@ -77,14 +89,18 @@ export function CatalogPage() {
 
   return (
     <Stack>
-      <Title order={2}>Специалисты и залы</Title>
-      <Tabs value={section} onChange={(value) => value && setSection(value as Section)}>
-        <Tabs.List grow>
-          <Tabs.Tab value="specialists">Специалисты ({catalog.specialists.length})</Tabs.Tab>
-          <Tabs.Tab value="rooms">Залы ({catalog.rooms.length})</Tabs.Tab>
-          <Tabs.Tab value="services">Услуги ({catalog.services.length})</Tabs.Tab>
-        </Tabs.List>
-      </Tabs>
+      <Title order={2}>{title}</Title>
+      {sections.length > 1 && (
+        <Tabs value={section} onChange={(value) => value && setSection(value as Section)}>
+          <Tabs.List grow>
+            {sections.map((s) => (
+              <Tabs.Tab key={s} value={s}>
+                {TAB_LABELS[s]} ({catalog[s].length})
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        </Tabs>
+      )}
 
       <Group justify="flex-end">
         <Button leftSection={<IconPlus size={16} />} onClick={() => open(section, null)}>

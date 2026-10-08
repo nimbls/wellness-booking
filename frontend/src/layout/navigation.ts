@@ -3,6 +3,7 @@ import {
   IconBooks,
   IconCalendar,
   IconInbox,
+  IconMassage,
   type Icon,
 } from '@tabler/icons-react';
 
@@ -35,4 +36,5 @@ export const NAV_ITEMS: NavItem[] = [
   },
   { to: '/clients', label: 'Клиенты', icon: IconAddressBook },
   { to: '/catalog', label: 'Специалисты и залы', icon: IconBooks },
+  { to: '/services', label: 'Услуги', icon: IconMassage },
 ];

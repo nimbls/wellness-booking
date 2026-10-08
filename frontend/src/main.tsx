@@ -55,7 +55,21 @@ const router = createBrowserRouter([
       },
       { path: 'inquiries', element: <InquiriesPage /> },
       { path: 'clients', element: <ClientsPage /> },
-      { path: 'catalog', element: <CatalogPage /> },
+      // Ключи — чтобы при переходе между экранами справочника не переносилась вкладка.
+      {
+        path: 'catalog',
+        element: (
+          <CatalogPage
+            key="catalog"
+            title="Специалисты и залы"
+            sections={['specialists', 'rooms']}
+          />
+        ),
+      },
+      {
+        path: 'services',
+        element: <CatalogPage key="services" title="Услуги" sections={['services']} />,
+      },
     ],
   },
 ], { basename: '/app' });
