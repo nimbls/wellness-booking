@@ -30,6 +30,7 @@ from base_of_wellness_api.schemas import (
     BookingDetailsOut,
     BookingIn,
     BookingOut,
+    CapacityIn,
     CatalogOut,
     ClientBookingOut,
     ClientOut,
@@ -43,11 +44,27 @@ from base_of_wellness_api.schemas import (
     PriceIn,
     ReasonIn,
     RejectionOut,
+    RoomIn,
+    RoomOut,
+    RoomSpecialistOut,
+    ScheduleExceptionChangeOut,
+    ScheduleExceptionIn,
+    ScheduleExceptionOut,
+    ScheduleRuleChangeOut,
+    ScheduleRuleEndIn,
+    ScheduleRuleIn,
+    ScheduleRuleOut,
+    ScheduleRuleReplacementIn,
+    ServiceIn,
+    ServiceOut,
     SlotBookingOut,
     SlotDetailsOut,
     SlotIn,
     SlotOut,
     SlotSummaryOut,
+    SpecialistIn,
+    SpecialistOut,
+    SpecialistServiceOut,
     VisitOut,
 )
 
@@ -132,9 +149,135 @@ def create_app(
         ]
 
     @router.get("/catalog")
-    async def get_catalog(uow: Uow) -> CatalogOut:
-        catalog = await application.get_catalog(uow)
+    async def get_catalog(uow: Uow, with_deleted: Annotated[bool, Query()] = False) -> CatalogOut:
+        """С `with_deleted` — и удалённые залы, специалисты и услуги: на них ссылаются
+        прошлые слоты (ADR-0053)."""
+        catalog = await application.get_catalog(uow, with_deleted=with_deleted)
         return CatalogOut.model_validate({**vars(catalog), "timezone": str(tz)})
+
+    @router.post("/rooms", status_code=status.HTTP_201_CREATED)
+    async def create_room(body: RoomIn, uow: Uow) -> RoomOut:
+        return RoomOut.model_validate(await application.create_room(uow, **body.model_dump()))
+
+    @router.put("/rooms/{room_id}")
+    async def update_room(room_id: UUID, body: RoomIn, uow: Uow) -> RoomOut:
+        room = await application.update_room(uow, room_id=room_id, **body.model_dump())
+        return RoomOut.model_validate(room)
+
+    @router.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
+    async def delete_room(room_id: UUID, uow: Uow) -> None:
+        await application.delete_room(uow, room_id=room_id, tz=tz)
+
+    @router.put("/rooms/{room_id}/specialists/{specialist_id}")
+    async def link_room_specialist(
+        room_id: UUID, specialist_id: UUID, uow: Uow
+    ) -> RoomSpecialistOut:
+        link = await application.link_room_specialist(
+            uow, room_id=room_id, specialist_id=specialist_id
+        )
+        return RoomSpecialistOut.model_validate(link)
+
+    @router.delete(
+        "/rooms/{room_id}/specialists/{specialist_id}", status_code=status.HTTP_204_NO_CONTENT
+    )
+    async def unlink_room_specialist(room_id: UUID, specialist_id: UUID, uow: Uow) -> None:
+        await application.unlink_room_specialist(uow, room_id=room_id, specialist_id=specialist_id)
+
+    @router.post("/specialists", status_code=status.HTTP_201_CREATED)
+    async def create_specialist(body: SpecialistIn, uow: Uow) -> SpecialistOut:
+        specialist = await application.create_specialist(uow, **body.model_dump())
+        return SpecialistOut.model_validate(specialist)
+
+    @router.put("/specialists/{specialist_id}")
+    async def update_specialist(specialist_id: UUID, body: SpecialistIn, uow: Uow) -> SpecialistOut:
+        specialist = await application.update_specialist(
+            uow, specialist_id=specialist_id, **body.model_dump()
+        )
+        return SpecialistOut.model_validate(specialist)
+
+    @router.delete("/specialists/{specialist_id}", status_code=status.HTTP_204_NO_CONTENT)
+    async def delete_specialist(specialist_id: UUID, uow: Uow) -> None:
+        await application.delete_specialist(uow, specialist_id=specialist_id, tz=tz)
+
+    @router.put("/specialists/{specialist_id}/services/{service_id}")
+    async def link_specialist_service(
+        specialist_id: UUID, service_id: UUID, uow: Uow
+    ) -> SpecialistServiceOut:
+        link = await application.link_specialist_service(
+            uow, specialist_id=specialist_id, service_id=service_id
+        )
+        return SpecialistServiceOut.model_validate(link)
+
+    @router.delete(
+        "/specialists/{specialist_id}/services/{service_id}",
+        status_code=status.HTTP_204_NO_CONTENT,
+    )
+    async def unlink_specialist_service(specialist_id: UUID, service_id: UUID, uow: Uow) -> None:
+        await application.unlink_specialist_service(
+            uow, specialist_id=specialist_id, service_id=service_id
+        )
+
+    @router.post("/services", status_code=status.HTTP_201_CREATED)
+    async def create_service(body: ServiceIn, uow: Uow) -> ServiceOut:
+        service = await application.create_service(uow, **body.model_dump())
+        return ServiceOut.model_validate(service)
+
+    @router.put("/services/{service_id}")
+    async def update_service(service_id: UUID, body: ServiceIn, uow: Uow) -> ServiceOut:
+        service = await application.update_service(uow, service_id=service_id, **body.model_dump())
+        return ServiceOut.model_validate(service)
+
+    @router.delete("/services/{service_id}", status_code=status.HTTP_204_NO_CONTENT)
+    async def delete_service(service_id: UUID, uow: Uow) -> None:
+        await application.delete_service(uow, service_id=service_id, tz=tz)
+
+    @router.get("/schedule-rules")
+    async def list_schedule_rules(uow: Uow) -> list[ScheduleRuleOut]:
+        """Правила расписания, в том числе завершённые, по дню недели и времени."""
+        rules = await application.list_schedule_rules(uow)
+        return [ScheduleRuleOut.model_validate(rule) for rule in rules]
+
+    @router.post("/schedule-rules", status_code=status.HTTP_201_CREATED)
+    async def create_schedule_rule(body: ScheduleRuleIn, uow: Uow) -> ScheduleRuleChangeOut:
+        change = await application.create_schedule_rule(uow, **body.model_dump(), tz=tz)
+        return _rule_change_out(change)
+
+    @router.post("/schedule-rules/{rule_id}/replacement")
+    async def replace_schedule_rule(
+        rule_id: UUID, body: ScheduleRuleReplacementIn, uow: Uow
+    ) -> ScheduleRuleChangeOut:
+        change = await application.replace_schedule_rule(
+            uow, rule_id=rule_id, **body.model_dump(), tz=tz
+        )
+        return _rule_change_out(change)
+
+    @router.post("/schedule-rules/{rule_id}/end")
+    async def end_schedule_rule(
+        rule_id: UUID, body: ScheduleRuleEndIn, uow: Uow
+    ) -> ScheduleRuleChangeOut:
+        change = await application.end_schedule_rule(
+            uow, rule_id=rule_id, date_from=body.date_from, tz=tz
+        )
+        return _rule_change_out(change)
+
+    @router.get("/schedule-exceptions")
+    async def list_schedule_exceptions(uow: Uow) -> list[ScheduleExceptionOut]:
+        exceptions = await application.list_schedule_exceptions(uow)
+        return [ScheduleExceptionOut.model_validate(exc) for exc in exceptions]
+
+    @router.post("/schedule-exceptions", status_code=status.HTTP_201_CREATED)
+    async def create_schedule_exception(
+        body: ScheduleExceptionIn, uow: Uow
+    ) -> ScheduleExceptionChangeOut:
+        change = await application.create_schedule_exception(uow, **body.model_dump(), tz=tz)
+        return ScheduleExceptionChangeOut(
+            exception=ScheduleExceptionOut.model_validate(change.exception),
+            affected_slots=[_summary_out(summary) for summary in change.affected],
+        )
+
+    @router.delete("/schedule-exceptions/{exception_id}", status_code=status.HTTP_204_NO_CONTENT)
+    async def delete_schedule_exception(exception_id: UUID, uow: Uow) -> None:
+        await application.delete_schedule_exception(uow, exception_id=exception_id)
 
     @router.get("/alerts")
     async def get_alerts(uow: Uow) -> AlertsOut:
@@ -159,17 +302,7 @@ def create_app(
             room_id=room_id,
             specialist_id=specialist_id,
         )
-        return [
-            SlotSummaryOut.model_validate(
-                _with(
-                    SlotOut.model_validate(summary.slot),
-                    occupied=summary.occupied,
-                    needs_attention=summary.needs_attention,
-                    unmarked=summary.unmarked,
-                )
-            )
-            for summary in summaries
-        ]
+        return [_summary_out(summary) for summary in summaries]
 
     @router.get("/slots/{slot_id}")
     async def get_slot(slot_id: UUID, uow: Uow) -> SlotDetailsOut:
@@ -192,6 +325,12 @@ def create_app(
     @router.post("/slots", status_code=status.HTTP_201_CREATED)
     async def create_slot(body: SlotIn, uow: Uow) -> SlotOut:
         slot = await application.create_slot(uow, **body.model_dump())
+        return SlotOut.model_validate(slot)
+
+    @router.put("/slots/{slot_id}/capacity")
+    async def change_slot_capacity(slot_id: UUID, body: CapacityIn, uow: Uow) -> SlotOut:
+        """Не ниже числа броней, занимающих места (ADR-0053)."""
+        slot = await application.change_slot_capacity(uow, slot_id=slot_id, capacity=body.capacity)
         return SlotOut.model_validate(slot)
 
     @router.post("/slots/{slot_id}/cancellation")
@@ -329,6 +468,27 @@ def create_app_from_env(env: Mapping[str, str] | None = None, *, docs: bool = Fa
 def _with(base: BaseModel, **extra: object) -> dict[str, object]:
     """Поля ответа `base` и вложенные данные для ответа-наследника."""
     return {**base.model_dump(), **extra}
+
+
+def _summary_out(summary: application.SlotSummary) -> SlotSummaryOut:
+    return SlotSummaryOut.model_validate(
+        _with(
+            SlotOut.model_validate(summary.slot),
+            occupied=summary.occupied,
+            needs_attention=summary.needs_attention,
+            unmarked=summary.unmarked,
+        )
+    )
+
+
+def _rule_change_out(change: application.ScheduleRuleChange) -> ScheduleRuleChangeOut:
+    return ScheduleRuleChangeOut(
+        ended=ScheduleRuleOut.model_validate(change.ended) if change.ended else None,
+        rule=ScheduleRuleOut.model_validate(change.rule) if change.rule else None,
+        created_slots=[SlotOut.model_validate(slot) for slot in change.created],
+        deleted_slots=[SlotOut.model_validate(slot) for slot in change.deleted],
+        kept_slots=[_summary_out(summary) for summary in change.kept],
+    )
 
 
 def _add_error_handlers(app: FastAPI) -> None:

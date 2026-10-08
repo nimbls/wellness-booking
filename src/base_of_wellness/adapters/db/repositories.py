@@ -86,6 +86,11 @@ class _Rows[T: Entity]:
         result = await self._session.execute(query)
         return [self._entity(**row) for row in result.mappings()]
 
+    async def max(self, name: str) -> Any:
+        """Наибольшее значение колонки по всем строкам, включая удалённые."""
+        query = select(func.max(self.column(name)))
+        return (await self._session.execute(query)).scalar_one()
+
     async def count(self, *where: ColumnElement[bool]) -> int:
         query = select(func.count()).select_from(self._table).where(self.alive, *where)
         return (await self._session.execute(query)).scalar_one()
@@ -136,10 +141,29 @@ class SqlSlotRepository:
         starts_at = self._rows.column("starts_at")
         return await self._rows.find(starts_at >= starts_from, starts_at < starts_before)
 
+    async def list_for_update_by_rule(self, rule_id: UUID, *, date_from: date) -> list[Slot]:
+        return await self._rows.find(
+            self._rows.column("schedule_rule_id") == rule_id,
+            self._rows.column("local_date") >= date_from,
+            for_update=True,
+        )
+
+    async def last_generated_date(self) -> date | None:
+        return cast(date | None, await self._rows.max("local_date"))
+
 
 class SqlScheduleRuleRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._rows = _Rows(session, ScheduleRuleRow, ScheduleRule)
+
+    async def get_for_update(self, rule_id: UUID) -> ScheduleRule | None:
+        return await self._rows.get(rule_id, for_update=True)
+
+    async def add(self, rule: ScheduleRule) -> None:
+        await self._rows.add(rule)
+
+    async def update(self, rule: ScheduleRule) -> None:
+        await self._rows.update(rule)
 
     async def list_valid_between(self, *, date_from: date, date_to: date) -> list[ScheduleRule]:
         valid_until = self._rows.column("valid_until")
@@ -148,10 +172,22 @@ class SqlScheduleRuleRepository:
             valid_until.is_(None) | (valid_until >= date_from),
         )
 
+    async def list(self) -> list[ScheduleRule]:
+        return await self._rows.find()
+
 
 class SqlScheduleExceptionRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._rows = _Rows(session, ScheduleExceptionRow, ScheduleException)
+
+    async def get_for_update(self, exception_id: UUID) -> ScheduleException | None:
+        return await self._rows.get(exception_id, for_update=True)
+
+    async def add(self, exception: ScheduleException) -> None:
+        await self._rows.add(exception)
+
+    async def update(self, exception: ScheduleException) -> None:
+        await self._rows.update(exception)
 
     async def list_overlapping(self, *, date_from: date, date_to: date) -> list[ScheduleException]:
         return await self._rows.find(
@@ -159,10 +195,19 @@ class SqlScheduleExceptionRepository:
             self._rows.column("date_to") >= date_from,
         )
 
+    async def list(self) -> list[ScheduleException]:
+        return await self._rows.find()
+
 
 class SqlSpecialistServiceRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._rows = _Rows(session, SpecialistServiceRow, SpecialistService)
+
+    async def add(self, link: SpecialistService) -> None:
+        await self._rows.add(link)
+
+    async def update(self, link: SpecialistService) -> None:
+        await self._rows.update(link)
 
     async def list(self) -> list[SpecialistService]:
         return await self._rows.find()
@@ -171,6 +216,12 @@ class SqlSpecialistServiceRepository:
 class SqlRoomSpecialistRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._rows = _Rows(session, RoomSpecialistRow, RoomSpecialist)
+
+    async def add(self, link: RoomSpecialist) -> None:
+        await self._rows.add(link)
+
+    async def update(self, link: RoomSpecialist) -> None:
+        await self._rows.update(link)
 
     async def list(self) -> list[RoomSpecialist]:
         return await self._rows.find()
@@ -246,8 +297,17 @@ class SqlServiceRepository:
     async def get(self, service_id: UUID) -> Service | None:
         return await self._rows.get(service_id)
 
-    async def list(self) -> list[Service]:
-        return await self._rows.find()
+    async def get_for_update(self, service_id: UUID) -> Service | None:
+        return await self._rows.get(service_id, for_update=True)
+
+    async def add(self, service: Service) -> None:
+        await self._rows.add(service)
+
+    async def update(self, service: Service) -> None:
+        await self._rows.update(service)
+
+    async def list(self, *, with_deleted: bool = False) -> list[Service]:
+        return await self._rows.find(with_deleted=with_deleted)
 
 
 class SqlSpecialistRepository:
@@ -257,8 +317,17 @@ class SqlSpecialistRepository:
     async def get(self, specialist_id: UUID) -> Specialist | None:
         return await self._rows.get(specialist_id)
 
-    async def list(self) -> list[Specialist]:
-        return await self._rows.find()
+    async def get_for_update(self, specialist_id: UUID) -> Specialist | None:
+        return await self._rows.get(specialist_id, for_update=True)
+
+    async def add(self, specialist: Specialist) -> None:
+        await self._rows.add(specialist)
+
+    async def update(self, specialist: Specialist) -> None:
+        await self._rows.update(specialist)
+
+    async def list(self, *, with_deleted: bool = False) -> list[Specialist]:
+        return await self._rows.find(with_deleted=with_deleted)
 
 
 class SqlRoomRepository:
@@ -268,8 +337,17 @@ class SqlRoomRepository:
     async def get(self, room_id: UUID) -> Room | None:
         return await self._rows.get(room_id)
 
-    async def list(self) -> list[Room]:
-        return await self._rows.find()
+    async def get_for_update(self, room_id: UUID) -> Room | None:
+        return await self._rows.get(room_id, for_update=True)
+
+    async def add(self, room: Room) -> None:
+        await self._rows.add(room)
+
+    async def update(self, room: Room) -> None:
+        await self._rows.update(room)
+
+    async def list(self, *, with_deleted: bool = False) -> list[Room]:
+        return await self._rows.find(with_deleted=with_deleted)
 
 
 class SqlInquiryRepository:

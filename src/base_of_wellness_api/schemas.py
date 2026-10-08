@@ -4,7 +4,7 @@
 слишком большие числа не доходят до переполнения столбцов.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Annotated
 from uuid import UUID
 
@@ -99,21 +99,86 @@ class SlotIn(Request):
     capacity: Annotated[int, Field(le=MAX_CAPACITY)]
 
 
+class CapacityIn(Request):
+    capacity: Annotated[int, Field(le=MAX_CAPACITY)]
+
+
+class RoomIn(Request):
+    name: Name
+    description: Note | None = None
+
+
+class SpecialistIn(Request):
+    full_name: Name
+    phone: Phone
+    public_bio: Note | None = None
+
+
+class ServiceIn(Request):
+    name: Name
+    price_amount: Amount
+    description: Note | None = None
+
+
+class ScheduleRuleFields(Request):
+    """Время — местное время центра (ADR-0029), `weekday` — 0 (понедельник) … 6."""
+
+    room_id: UUID
+    specialist_id: UUID
+    service_id: UUID
+    weekday: int
+    start_time: time
+    end_time: time
+    capacity: Annotated[int, Field(le=MAX_CAPACITY)]
+    valid_until: date | None = None
+
+
+class ScheduleRuleIn(ScheduleRuleFields):
+    valid_from: date
+
+
+class ScheduleRuleReplacementIn(ScheduleRuleFields):
+    """Новое правило действует с `date_from`, старое — по день до неё (ADR-0053)."""
+
+    date_from: date
+
+
+class ScheduleRuleEndIn(Request):
+    """С `date_from` правило не действует; не раньше сегодняшней даты центра."""
+
+    date_from: date
+
+
+class ScheduleExceptionIn(Request):
+    """Нужен хотя бы один из `specialist_id` и `room_id`."""
+
+    date_from: date
+    date_to: date
+    specialist_id: UUID | None = None
+    room_id: UUID | None = None
+    reason: Note | None = None
+
+
 class RoomOut(Response):
+    """`deleted_at` заполнен только в `GET /catalog?with_deleted=true` (ADR-0053)."""
+
     name: str
     description: str | None
+    deleted_at: datetime | None
 
 
 class SpecialistOut(Response):
     full_name: str
     phone: str
     public_bio: str | None
+    deleted_at: datetime | None
 
 
 class ServiceOut(Response):
     name: str
     description: str | None
     price_amount: int
+    deleted_at: datetime | None
 
 
 class SpecialistServiceOut(BaseModel):
@@ -197,6 +262,52 @@ class SlotSummaryOut(SlotOut):
     occupied: int
     needs_attention: int
     unmarked: int
+
+
+class ScheduleRuleOut(Response):
+    room_id: UUID
+    specialist_id: UUID
+    service_id: UUID
+    weekday: int
+    start_time: time
+    end_time: time
+    capacity: int
+    valid_from: date
+    valid_until: date | None
+    deleted_at: datetime | None
+
+
+class ScheduleRuleChangeOut(BaseModel):
+    """`ended` — правило, переставшее действовать (удалено целиком, если не успело
+    начаться), `rule` — новое правило, `created_slots` — его слоты до горизонта
+    генерации, `deleted_slots` — будущие слоты без броней старого правила, `kept_slots` —
+    его будущие слоты с бронями: их разбирает оператор (ADR-0053)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    ended: ScheduleRuleOut | None
+    rule: ScheduleRuleOut | None
+    created_slots: list[SlotOut]
+    deleted_slots: list[SlotOut]
+    kept_slots: list[SlotSummaryOut]
+
+
+class ScheduleExceptionOut(Response):
+    date_from: date
+    date_to: date
+    specialist_id: UUID | None
+    room_id: UUID | None
+    reason: str | None
+
+
+class ScheduleExceptionChangeOut(BaseModel):
+    """`affected_slots` — будущие активные слоты в периоде исключения: генерация их не
+    отменяет, отменяет оператор (ADR-0030, ADR-0053)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    exception: ScheduleExceptionOut
+    affected_slots: list[SlotSummaryOut]
 
 
 class BookingOut(Response):
