@@ -25,6 +25,8 @@
 /etc/fail2ban/jail.d/bow-*.local     deploy/fail2ban/jail.d/
 /etc/fail2ban/filter.d/bow-*.conf    deploy/fail2ban/filter.d/
 /etc/logrotate.d/bow-nginx      deploy/logrotate/bow-nginx
+/etc/ssh/sshd_config.d/10-bow.conf  deploy/ssh/10-bow.conf
+/etc/sudoers.d/bow-admin        bow-admin ALL=(ALL) NOPASSWD:ALL
 ```
 
 ## Первая установка
