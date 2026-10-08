@@ -59,7 +59,8 @@ Docker Compose в `/opt/base-of-wellness`, git там нет. Лендинг-з�
   в `bow/api.env`, кому какой — `/root/bow-operator-tokens.txt` (600). Новый оператор:
   строка в `operators`, токен в `api.env`, `docker compose up -d api`.
 - cron — `/etc/cron.d/bow`: `mark-overdue` в :05 каждого часа, `purge-access-log` в
-  03:40 UTC, вывод — `journalctl -t bow-cron`. `generate-slots` нет до решения OQ-27.
+  03:40 UTC, вывод — `journalctl -t bow-cron`. `generate-slots` (00:20 UTC, ADR-0061) в
+  `deploy/cron/bow` есть, на сервер ещё не перенесена.
 - Дампы БД перед каждой выкаткой — `bow/backups/`, последние 10. Во внешнее хранилище
   не копируются.
 - Мониторинга нет.
