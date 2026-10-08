@@ -362,6 +362,21 @@ export function useMarkNoShow() {
   });
 }
 
+/** Отмена слота необратима: его брони `active` переходят в `needs_attention` и
+ * разбираются оператором (ADR-0007, ADR-0013). */
+export function useCancelSlot() {
+  const invalidate = useInvalidateBookings();
+  return useMutation({
+    mutationFn: (slotId: string) =>
+      unwrap(
+        api.POST("/api/v1/slots/{slot_id}/cancellation", {
+          params: { path: { slot_id: slotId } },
+        }),
+      ),
+    onSettled: invalidate,
+  });
+}
+
 /** Клиенты по части телефона и частям ФИО (ADR-0055); запрос короче двух знаков не идёт. */
 export function useClientSearch(query: string) {
   return useQuery({
