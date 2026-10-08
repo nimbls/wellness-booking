@@ -13,6 +13,7 @@ import { LoginPage } from './auth/LoginPage';
 import { RequireToken } from './auth/RequireToken';
 import { CalendarPage } from './calendar/CalendarPage';
 import { CatalogPage } from './catalog/CatalogPage';
+import { InquiriesPage } from './inquiries/InquiriesPage';
 import { AppLayout } from './layout/AppLayout';
 import { Placeholder } from './pages/Placeholder';
 
@@ -50,10 +51,7 @@ const router = createBrowserRouter([
         index: true,
         element: <CalendarPage />,
       },
-      {
-        path: 'inquiries',
-        element: <Placeholder title="Заявки" next="Разбор заявок — в следующих частях." />,
-      },
+      { path: 'inquiries', element: <InquiriesPage /> },
       {
         path: 'clients',
         element: <Placeholder title="Клиенты" next="Поиск и карточка клиента — в следующих частях." />,

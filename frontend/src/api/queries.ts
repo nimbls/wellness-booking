@@ -16,6 +16,8 @@ export const queryKeys = {
     ['slots', 'list', dateFrom, dateTo, filters.roomId, filters.specialistId] as const,
   slot: (slotId: string) => ['slots', 'one', slotId] as const,
   clientSearch: (query: string) => ['clients', 'search', query] as const,
+  client: (clientId: string) => ['clients', 'one', clientId] as const,
+  inquiries: ['inquiries'] as const,
 };
 
 /** Счётчики для значков навигации (ADR-0048); обновляются раз в минуту. */
@@ -301,10 +303,60 @@ export function useCreateClient() {
   });
 }
 
+/** Бронь по заявке переводит заявку в `booked` — список заявок тоже обновляется. После
+ * ошибки — тоже: место мог занять, а заявку разобрать другой оператор. */
 export function useBookSlot() {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateBookings();
   return useMutation({
     mutationFn: (body: Schemas['BookingIn']) => unwrap(api.POST('/api/v1/bookings', { body })),
-    onSuccess: invalidate,
+    onSettled: () =>
+      Promise.all([
+        invalidate(),
+        queryClient.invalidateQueries({ queryKey: queryKeys.inquiries }),
+      ]),
+  });
+}
+
+/** Клиент целиком: причина обращения и здоровье — для разбора заявки. */
+export function useClient(clientId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.client(clientId ?? ''),
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/clients/{client_id}', { params: { path: { client_id: clientId ?? '' } } }),
+      ),
+    enabled: clientId !== null,
+  });
+}
+
+/** Заявки `new` и `overdue`, сначала самые старые (ADR-0048). Их разбирают несколько
+ * операторов — обновление раз в минуту. */
+export function useInquiries() {
+  return useQuery({
+    queryKey: queryKeys.inquiries,
+    queryFn: () => unwrap(api.GET('/api/v1/inquiries')),
+    refetchInterval: 60_000,
+  });
+}
+
+/** Отказ по заявке: заявка уходит из списка, значок навигации уменьшается. Ошибка — тоже
+ * повод обновить список: заявку мог уже разобрать другой оператор. */
+export function useRejectInquiry() {
+  const queryClient = useQueryClient();
+  const invalidate = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.inquiries }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.alerts }),
+    ]);
+  return useMutation({
+    mutationFn: ({ inquiryId, reason }: { inquiryId: string; reason: string }) =>
+      unwrap(
+        api.POST('/api/v1/inquiries/{inquiry_id}/rejection', {
+          params: { path: { inquiry_id: inquiryId } },
+          body: { reason },
+        }),
+      ),
+    onSettled: invalidate,
   });
 }

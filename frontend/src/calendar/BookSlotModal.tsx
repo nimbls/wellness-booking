@@ -18,13 +18,13 @@ import {
 import { useForm } from '@mantine/form';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { ApiError, type Schemas } from '../api/client';
 import { useBookSlot, useClientSearch, useCreateClient } from '../api/queries';
 import { formatAmount, toKopecks } from '../format';
 
-type ClientBrief = Pick<Schemas['ClientBriefOut'], 'id' | 'full_name' | 'phone'>;
+export type ClientBrief = Pick<Schemas['ClientBriefOut'], 'id' | 'full_name' | 'phone'>;
 type DiscountChoice = 'none' | Schemas['DiscountType'];
 
 interface BookSlotModalProps {
@@ -32,12 +32,29 @@ interface BookSlotModalProps {
   /** Цена услуги слота в копейках — сумма брони по умолчанию (ADR-0004). */
   servicePrice: number;
   started: boolean;
+  /** Бронь по заявке: заявка переходит в `booked`. */
+  inquiryId?: string;
+  /** Клиент заявки; его можно заменить на другого (ADR-0035). */
+  initialClient?: ClientBrief | null;
+  /** Какое занятие выбрано — когда слот выбирают не из календаря. */
+  summary?: ReactNode;
   onClose: () => void;
+  /** После записи; по умолчанию — `onClose`. */
+  onBooked?: () => void;
 }
 
 /** Запись на слот: клиент из найденных или новый, сумма и скидка (ADR-0033, ADR-0055). */
-export function BookSlotModal({ slotId, servicePrice, started, onClose }: BookSlotModalProps) {
-  const [client, setClient] = useState<ClientBrief | null>(null);
+export function BookSlotModal({
+  slotId,
+  servicePrice,
+  started,
+  inquiryId,
+  initialClient = null,
+  summary,
+  onClose,
+  onBooked = onClose,
+}: BookSlotModalProps) {
+  const [client, setClient] = useState<ClientBrief | null>(initialClient);
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const [priceOpen, setPriceOpen] = useState(false);
@@ -110,6 +127,7 @@ export function BookSlotModal({ slotId, servicePrice, started, onClose }: BookSl
       {
         client_id: target.id,
         slot_id: slotId,
+        inquiry_id: inquiryId ?? null,
         price_amount: priceOpen ? priceKopecks : null,
         discount_type: priceOpen ? (discount?.discount_type ?? null) : null,
         discount_value: priceOpen ? (discount?.discount_value ?? null) : null,
@@ -117,7 +135,7 @@ export function BookSlotModal({ slotId, servicePrice, started, onClose }: BookSl
       {
         onSuccess: () => {
           notifications.show({ color: 'green', message: `${target.full_name} записан(а)` });
-          onClose();
+          onBooked();
         },
       },
     );
@@ -128,6 +146,7 @@ export function BookSlotModal({ slotId, servicePrice, started, onClose }: BookSl
   return (
     <Modal opened onClose={onClose} title="Запись на занятие" size="lg">
       <Stack>
+        {summary}
         {started && (
           <Alert color="yellow">Занятие уже началось или прошло — запись задним числом.</Alert>
         )}
