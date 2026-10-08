@@ -1,0 +1,9 @@
+# Base of Wellness: защита SSH (docs/status.md, п. 5)
+[sshd]
+enabled  = true
+backend  = systemd
+maxretry = 5
+findtime = 10m
+bantime  = 1h
+# Ubuntu 24.04: служба называется ssh.service, не sshd.service
+journalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd

@@ -16,14 +16,23 @@
 - Снаружи слушают только 22, 80, 443 (`ss -tlnp`). Postgres и API наружу не опубликованы.
 - SSH: только ключи, пароли выключены. Вход пока под `root`, отдельного администратора
   нет (`docs/status.md`, п. 5).
-- fail2ban 1.0.2, правило `sshd` — `/etc/fail2ban/jail.d/bow-sshd.local`: 5 неудачных
-  попыток за 10 минут — бан на 1 час (nftables). Подбор паролей к SSH идёт постоянно:
-  больше тысячи строк в сутки. Состояние — `fail2ban-client status sshd`, снять бан —
+- fail2ban 1.0.2, правило `sshd` — `/etc/fail2ban/jail.d/bow-sshd.local` (копия —
+  `deploy/fail2ban/`): 5 неудачных попыток за 10 минут — бан на 1 час (nftables).
+  Подбор паролей к SSH идёт постоянно: больше тысячи строк в сутки. Состояние — `fail2ban-client status sshd`, снять бан —
   `fail2ban-client set sshd unbanip <IP>`.
 - В Ubuntu 24.04 служба называется `ssh.service`, а фильтр `sshd` по умолчанию читает
   журнал `sshd.service` и ничего не видит. Поэтому `journalmatch` в `bow-sshd.local`
   указан явно — не удалять.
 - Автоматические обновления безопасности включены (`unattended-upgrades`).
+- fail2ban, правило `bow-api-401` (копия — `deploy/fail2ban/`): 10 ответов 401 от API за
+  10 минут — бан на 1 час на все порты. Лог — `bow/nginx-log/api-401.log`, в нём только
+  ответы 401; ротация — `/etc/logrotate.d/bow-nginx`. Бан стоит в цепочке
+  `f2b-forward` (хук `forward`): порты 80 и 443 публикует Docker, через `input` пакеты
+  к ним не идут. Снять бан — `fail2ban-client set bow-api-401 unbanip <IP>`.
+- Обе цепочки fail2ban — в таблице `nft list table inet f2b-table`, создаются при
+  первом бане. У `bow-api-401` цепочка своя: хук общей `f2b-chain` (`input`) не меняется.
+- Копии конфигов до подключения fail2ban к nginx —
+  `/root/base-of-wellness-backups/*.20261008T033416Z`.
 
 ## Что развёрнуто
 

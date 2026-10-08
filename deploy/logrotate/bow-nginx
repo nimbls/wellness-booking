@@ -1,0 +1,11 @@
+# Лог ответов 401 от API (deploy/nginx/bow-locations.conf), ставится в
+# /etc/logrotate.d/bow-nginx. copytruncate: nginx не нужно переоткрывать файл.
+/opt/base-of-wellness/bow/nginx-log/*.log {
+    weekly
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

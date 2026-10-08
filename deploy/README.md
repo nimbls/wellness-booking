@@ -15,12 +15,16 @@
     api.env                 BOW_* для API
     postgres.env            POSTGRES_PASSWORD
     nginx/                  deploy/nginx/*.conf
+    nginx-log/              api-401.log — ответы 401 от API для fail2ban
     ui/releases/<хэш>/app/  статика интерфейса, ui/current — ссылка на выкаченную
     backups/                дампы БД перед каждой выкаткой, последние 10
 /usr/local/sbin/bow-deploy      deploy/bow-deploy, root:root 755
 /usr/local/bin/bow-deploy-ssh   deploy/bow-deploy-ssh, root:root 755
 /etc/sudoers.d/bow-deploy       deploy ALL=(root) NOPASSWD: /usr/local/sbin/bow-deploy
 /etc/cron.d/bow                 deploy/cron/bow
+/etc/fail2ban/jail.d/bow-*.local     deploy/fail2ban/jail.d/
+/etc/fail2ban/filter.d/bow-*.conf    deploy/fail2ban/filter.d/
+/etc/logrotate.d/bow-nginx      deploy/logrotate/bow-nginx
 ```
 
 ## Первая установка
@@ -54,6 +58,7 @@
          - ./bow/nginx/bow-http.conf:/etc/nginx/conf.d/bow-http.conf:ro
          - ./bow/nginx/bow-locations.conf:/etc/nginx/bow/locations.conf:ro
          - ./bow/ui:/srv/bow-ui:ro
+         - ./bow/nginx-log:/var/log/bow-nginx
        networks:
          - default
          - bow-edge
@@ -71,12 +76,15 @@
    ```
 
    Скрипты, sudoers (`visudo -cf`) и cron — по таблице выше.
-6. GitHub, Settings → Secrets and variables → Actions:
+6. fail2ban: `apt-get install fail2ban`, файлы `deploy/fail2ban/` и `deploy/logrotate/`
+   по таблице выше, `mkdir bow/nginx-log`, `systemctl restart fail2ban`. Проверка —
+   `fail2ban-client status`: правила `sshd` и `bow-api-401`.
+7. GitHub, Settings → Secrets and variables → Actions:
    - секрет `DEPLOY_SSH_KEY` — закрытый ключ к строке из п. 5;
    - секрет `DEPLOY_KNOWN_HOSTS` — `ssh-keyscan 203.0.113.10`, сверенный с
      `/etc/ssh/ssh_host_ed25519_key.pub` на сервере;
    - переменная `DEPLOY_HOST` — `203.0.113.10`.
-7. Actions → Deploy → Run workflow. Затем `docker compose up -d nginx`: nginx
+8. Actions → Deploy → Run workflow. Затем `docker compose up -d nginx`: nginx
    пересоздаётся с новыми томами и сетью.
 
 ## Выкатка
