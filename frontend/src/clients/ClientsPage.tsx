@@ -10,28 +10,37 @@ import {
   TextInput,
   Title,
   UnstyledButton,
-} from '@mantine/core';
-import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
-import { notifications } from '@mantine/notifications';
-import { IconSearch } from '@tabler/icons-react';
-import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+} from "@mantine/core";
+import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
+import { notifications } from "@mantine/notifications";
+import { IconSearch } from "@tabler/icons-react";
+import { useState } from "react";
+import { useSearchParams } from "react-router";
 
-import { ApiError } from '../api/client';
-import { useClientSearch, useCreateClient } from '../api/queries';
-import { MOBILE_QUERY } from '../layout/AppLayout';
-import { ClientDrawer } from './ClientDrawer';
-import { NewClientFields, toClientIn, useNewClientForm, valuesFromSearch } from './NewClientFields';
+import { ApiError, type Schemas } from "../api/client";
+import {
+  useClientList,
+  useClientSearch,
+  useCreateClient,
+} from "../api/queries";
+import { MOBILE_QUERY } from "../layout/AppLayout";
+import { ClientDrawer } from "./ClientDrawer";
+import {
+  NewClientFields,
+  toClientIn,
+  useNewClientForm,
+  valuesFromSearch,
+} from "./NewClientFields";
 
 // Строка поиска и открытый клиент — в адресе: «назад» из карточки возвращает к найденным.
-const PARAM = { query: 'q', client: 'client' } as const;
+const PARAM = { query: "q", client: "client" } as const;
 
-/** Клиенты: поиск по телефону или ФИО, карточка, новый клиент без заявки (ADR-0049,
- * ADR-0055). */
+/** Клиенты: поиск по телефону или ФИО, без поиска — все по алфавиту, карточка, новый
+ * клиент без заявки (ADR-0049, ADR-0055, ADR-0059). */
 export function ClientsPage() {
   const isMobile = useMediaQuery(MOBILE_QUERY) ?? false;
   const [params, setParams] = useSearchParams();
-  const query = params.get(PARAM.query) ?? '';
+  const query = params.get(PARAM.query) ?? "";
   const openId = params.get(PARAM.client);
   const [creating, setCreating] = useState(false);
 
@@ -120,24 +129,11 @@ function ClientResults({ query, onQuery, onOpen }: ClientResultsProps) {
         maxLength={200}
         autoFocus
       />
-      {!searched && (
-        <Text size="sm" c="dimmed">
-          Наберите от двух знаков: цифры телефона или части ФИО через пробел.
-        </Text>
-      )}
+      {!searched && <AllClients onOpen={onOpen} />}
       {searched && error && <Alert color="red">{error.message}</Alert>}
       {searched &&
         found?.map((client) => (
-          <UnstyledButton key={client.id} onClick={() => onOpen(client.id)} w="100%">
-            <Paper withBorder p="sm">
-              <Text fw={600} truncate>
-                {client.full_name}
-              </Text>
-              <Text size="sm" c="dimmed">
-                {client.phone}
-              </Text>
-            </Paper>
-          </UnstyledButton>
+          <ClientRow key={client.id} client={client} onOpen={onOpen} />
         ))}
       {searched && found?.length === 0 && !isFetching && (
         <Text size="sm" c="dimmed">
@@ -154,6 +150,67 @@ function ClientResults({ query, onQuery, onOpen }: ClientResultsProps) {
   );
 }
 
+/** Пока поиск не начат — все клиенты по алфавиту ФИО, по `CLIENT_PAGE` (ADR-0059). */
+function AllClients({ onOpen }: { onOpen: (clientId: string) => void }) {
+  const {
+    data,
+    error,
+    isPending,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useClientList();
+  const clients = data?.pages.flat() ?? [];
+
+  if (error) {
+    return <Alert color="red">{error.message}</Alert>;
+  }
+  if (isPending) {
+    return <Loader size="sm" />;
+  }
+  return (
+    <>
+      {clients.map((client) => (
+        <ClientRow key={client.id} client={client} onOpen={onOpen} />
+      ))}
+      {clients.length === 0 && (
+        <Text size="sm" c="dimmed">
+          Клиентов пока нет
+        </Text>
+      )}
+      {hasNextPage && (
+        <Button
+          variant="subtle"
+          onClick={() => fetchNextPage()}
+          loading={isFetchingNextPage}
+        >
+          Показать ещё
+        </Button>
+      )}
+    </>
+  );
+}
+
+interface ClientRowProps {
+  client: Schemas["ClientBriefOut"];
+  onOpen: (clientId: string) => void;
+}
+
+function ClientRow({ client, onOpen }: ClientRowProps) {
+  return (
+    <UnstyledButton onClick={() => onOpen(client.id)} w="100%">
+      <Paper withBorder p="sm">
+        <Text fw={600} truncate>
+          {client.full_name}
+        </Text>
+        <Text size="sm" c="dimmed">
+          {client.phone}
+        </Text>
+      </Paper>
+    </UnstyledButton>
+  );
+}
+
 interface NewClientModalProps {
   /** Набранное в поиске — переносится в форму. */
   query: string;
@@ -163,7 +220,12 @@ interface NewClientModalProps {
   onPhoneTaken: (phone: string) => void;
 }
 
-function NewClientModal({ query, onClose, onCreated, onPhoneTaken }: NewClientModalProps) {
+function NewClientModal({
+  query,
+  onClose,
+  onCreated,
+  onPhoneTaken,
+}: NewClientModalProps) {
   const createClient = useCreateClient();
   const newClient = useNewClientForm(valuesFromSearch(query));
 
@@ -174,11 +236,14 @@ function NewClientModal({ query, onClose, onCreated, onPhoneTaken }: NewClientMo
     const values = newClient.getValues();
     createClient.mutate(toClientIn(values), {
       onSuccess: (client) => {
-        notifications.show({ color: 'green', message: `${client.full_name}: клиент заведён` });
+        notifications.show({
+          color: "green",
+          message: `${client.full_name}: клиент заведён`,
+        });
         onCreated(client.id);
       },
       onError: (error) => {
-        if (error instanceof ApiError && error.error === 'ClientPhoneTaken') {
+        if (error instanceof ApiError && error.error === "ClientPhoneTaken") {
           onPhoneTaken(values.phone);
         }
       },
@@ -190,7 +255,11 @@ function NewClientModal({ query, onClose, onCreated, onPhoneTaken }: NewClientMo
       <Stack>
         <NewClientFields form={newClient} />
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose} disabled={createClient.isPending}>
+          <Button
+            variant="default"
+            onClick={onClose}
+            disabled={createClient.isPending}
+          >
             Отмена
           </Button>
           <Button onClick={submit} loading={createClient.isPending}>

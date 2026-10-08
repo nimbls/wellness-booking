@@ -32,7 +32,7 @@ interface NewInquiryModalProps {
   onCreated: (inquiryId: string) => void;
 }
 
-/** Заявка, принятая по телефону; автор — оператор (ADR-0058, ADR-0059). Клиент с тем же
+/** Заявка, принятая по телефону; автор — оператор (ADR-0058, ADR-0060). Клиент с тем же
  * телефоном уже есть — заявка привяжется к нему, его данные не изменятся (ADR-0036):
  * поля клиента прячутся, новое пишется в комментарий. */
 export function NewInquiryModal({ onClose, onCreated }: NewInquiryModalProps) {

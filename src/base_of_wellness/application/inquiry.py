@@ -18,7 +18,7 @@ from base_of_wellness.ports import UnitOfWork
 @dataclass(frozen=True, kw_only=True)
 class InquiryEntry:
     """Заявка, её клиент и оператор, который её внёс. Клиента нет, если он удалён
-    (ADR-0016); оператора — если клиент оставил заявку сам (ADR-0058, ADR-0059)."""
+    (ADR-0016); оператора — если клиент оставил заявку сам (ADR-0058, ADR-0060)."""
 
     inquiry: Inquiry
     client: Client | None

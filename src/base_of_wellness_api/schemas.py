@@ -253,7 +253,7 @@ class InquiryOut(Response):
 
 
 class OperatorBriefOut(BaseModel):
-    """Оператор в списках: кто внёс заявку (ADR-0059)."""
+    """Оператор в списках: кто внёс заявку (ADR-0060)."""
 
     model_config = ConfigDict(from_attributes=True)
 

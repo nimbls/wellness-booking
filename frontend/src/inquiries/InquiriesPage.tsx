@@ -71,7 +71,7 @@ const PERIOD_PRESETS = [
 
 /** Заявки по статусам и периоду создания, сначала самые старые; вкладка «К разбору» —
  * `new` и `overdue`, по ним бронь или отказ (ADR-0049, ADR-0056). Заявку, принятую по
- * телефону, оператор вносит сам (ADR-0059). */
+ * телефону, оператор вносит сам (ADR-0060). */
 export function InquiriesPage() {
   const isMobile = useMediaQuery(MOBILE_QUERY) ?? false;
   const [params, setParams] = useSearchParams();

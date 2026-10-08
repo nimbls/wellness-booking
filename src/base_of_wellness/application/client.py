@@ -15,6 +15,7 @@ from base_of_wellness.domain import (
 from base_of_wellness.ports import UnitOfWork
 
 SEARCH_LIMIT = 20
+LIST_LIMIT = 50
 
 _WORDS = re.compile(r"[^\W\d_]+")
 
@@ -86,20 +87,29 @@ async def create_client(
     return client
 
 
-async def search_clients(uow: UnitOfWork, *, query: str) -> list[Client]:
+async def search_clients(
+    uow: UnitOfWork, *, query: str | None = None, offset: int = 0
+) -> list[Client]:
     """Оператор ищет клиента по части телефона и частям ФИО в одной строке (ADR-0055).
 
     Цифры запроса склеиваются в часть телефона: `8 916 123-45-67` найдёт `+79161234567`.
     Каждое слово из букв должно входить в `full_name` без учёта регистра и разницы «ё»
-    и «е». Обезличенные не находятся. Не больше `SEARCH_LIMIT` клиентов по алфавиту.
+    и «е». Обезличенные не находятся. Не больше `SEARCH_LIMIT` клиентов по алфавиту
+    после первых `offset`. Без запроса — все клиенты страницами по `LIST_LIMIT`
+    (ADR-0059).
     """
+    if query is None:
+        async with uow:
+            return await uow.clients.search(
+                phone_part=None, name_parts=(), limit=LIST_LIMIT, offset=offset
+            )
     digits = phone_digits(query)
     words = [_fold(word) for word in _WORDS.findall(query)]
     if not digits and not words:
         return []
     async with uow:
         return await uow.clients.search(
-            phone_part=digits or None, name_parts=words, limit=SEARCH_LIMIT
+            phone_part=digits or None, name_parts=words, limit=SEARCH_LIMIT, offset=offset
         )
 
 

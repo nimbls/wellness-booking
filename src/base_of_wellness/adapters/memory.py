@@ -265,7 +265,7 @@ class MemoryClientRepository:
         return None
 
     async def search(
-        self, *, phone_part: str | None, name_parts: Collection[str], limit: int
+        self, *, phone_part: str | None, name_parts: Collection[str], limit: int, offset: int = 0
     ) -> list[Client]:
         found = [
             client
@@ -274,7 +274,9 @@ class MemoryClientRepository:
             and (phone_part is None or phone_part in client.phone)
             and all(part in client.full_name.lower().replace("ё", "е") for part in name_parts)
         ]
-        return sorted(found, key=lambda c: (c.full_name, c.id))[:limit]
+        return sorted(found, key=lambda c: (c.full_name, c.created_at, c.id))[
+            offset : offset + limit
+        ]
 
     async def add(self, client: Client) -> None:
         self._items[client.id] = client
