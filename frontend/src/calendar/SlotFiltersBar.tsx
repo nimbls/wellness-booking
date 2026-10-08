@@ -1,5 +1,12 @@
-import { Button, Group, Select, Stack, Text } from '@mantine/core';
-import { useState } from 'react';
+import {
+  type ComboboxParsedItem,
+  defaultOptionsFilter,
+  Group,
+  Select,
+  Stack,
+  Text,
+} from '@mantine/core';
+import { useRef, useState } from 'react';
 
 import { type SlotFilters, useCatalog } from '../api/queries';
 import { allowedByCatalog, isAllowedChoice } from './catalogNarrowing';
@@ -13,7 +20,8 @@ interface SlotFiltersBarProps {
 }
 
 /** Фильтр по залу и специалисту (ADR-0049), в подборе по заявке — и по услуге. Списки
- * сужены по связям справочника, «Показать всё» раскрывает их целиком (ADR-0057). */
+ * сужены по связям справочника; последний вариант каждого списка раскрывает его целиком
+ * (ADR-0057). */
 export function SlotFiltersBar({
   filters,
   onChange,
@@ -21,24 +29,18 @@ export function SlotFiltersBar({
   onServiceChange,
 }: SlotFiltersBarProps) {
   const { data: catalog } = useCatalog();
-  const [showAll, setShowAll] = useState(false);
   const choice = { serviceId, ...filters };
   const allowed = catalog
     ? allowedByCatalog(catalog, choice)
     : { services: new Set<string>(), rooms: new Set<string>(), specialists: new Set<string>() };
-  const services = onServiceChange
-    ? (catalog?.services.map((service) => ({ value: service.id, label: service.name })) ?? [])
-    : [];
+  const services =
+    catalog?.services.map((service) => ({ value: service.id, label: service.name })) ?? [];
   const rooms = catalog?.rooms.map((room) => ({ value: room.id, label: room.name })) ?? [];
   const specialists =
     catalog?.specialists.map((specialist) => ({
       value: specialist.id,
       label: specialist.full_name,
     })) ?? [];
-  const hasHidden =
-    services.some((item) => !allowed.services.has(item.value)) ||
-    rooms.some((item) => !allowed.rooms.has(item.value)) ||
-    specialists.some((item) => !allowed.specialists.has(item.value));
 
   return (
     <Stack gap="xs">
@@ -48,7 +50,6 @@ export function SlotFiltersBar({
           label="Услуга"
           items={services}
           allowed={allowed.services}
-          showAll={showAll}
           value={serviceId}
           onChange={onServiceChange}
         />
@@ -59,7 +60,6 @@ export function SlotFiltersBar({
           label="Зал"
           items={rooms}
           allowed={allowed.rooms}
-          showAll={showAll}
           value={filters.roomId}
           onChange={(roomId) => onChange({ ...filters, roomId })}
         />
@@ -68,7 +68,6 @@ export function SlotFiltersBar({
           label="Специалист"
           items={specialists}
           allowed={allowed.specialists}
-          showAll={showAll}
           value={filters.specialistId}
           onChange={(specialistId) => onChange({ ...filters, specialistId })}
           searchable
@@ -81,59 +80,97 @@ export function SlotFiltersBar({
           Такого сочетания нет в справочнике — занятий под него может не быть
         </Text>
       )}
-      {(showAll || hasHidden) && (
-        <Group justify="flex-end">
-          <Button variant="subtle" size="xs" onClick={() => setShowAll(!showAll)}>
-            {showAll ? 'Только подходящие' : 'Показать всё'}
-          </Button>
-        </Group>
-      )}
     </Stack>
   );
 }
+
+// Служебный вариант в конце списка — переключает полный список, значением не становится.
+const TOGGLE = '__toggle_all__';
 
 interface NarrowedSelectProps {
   label: string;
   placeholder: string;
   items: { value: string; label: string }[];
   allowed: Set<string>;
-  showAll: boolean;
   value: string | null;
   onChange: (value: string | null) => void;
   searchable?: boolean;
 }
 
-/** Подходящие варианты и уже выбранный; с `showAll` — все, неподходящие отдельной
- * приглушённой группой. */
+/** Подходящие варианты и уже выбранный, последним — «Показать всё». В полном списке
+ * неподходящие — отдельной приглушённой группой, последним — «Только подходящие». */
 function NarrowedSelect({
   label,
   placeholder,
   items,
   allowed,
-  showAll,
   value,
   onChange,
   searchable,
 }: NarrowedSelectProps) {
+  const [showAll, setShowAll] = useState(false);
+  const [opened, setOpened] = useState(false);
+  // Выбор переключателя закрывает список следом за `onChange` — его оставляем открытым.
+  const keepOpen = useRef(false);
+  const shown = items.filter((item) => allowed.has(item.value) || item.value === value);
+  const hasHidden = shown.length < items.length;
   const data = showAll
     ? [
         { group: 'Подходят', items: items.filter((item) => allowed.has(item.value)) },
         { group: 'Не подходят', items: items.filter((item) => !allowed.has(item.value)) },
       ].filter((group) => group.items.length > 0)
-    : items.filter((item) => allowed.has(item.value) || item.value === value);
+    : shown;
+  const toggle = showAll
+    ? [{ value: TOGGLE, label: 'Только подходящие' }]
+    : hasHidden
+      ? [{ value: TOGGLE, label: 'Показать всё' }]
+      : [];
+
+  function change(next: string | null) {
+    if (next === TOGGLE) {
+      keepOpen.current = true;
+      setShowAll(!showAll);
+      return;
+    }
+    onChange(next);
+  }
 
   return (
     <Select
       placeholder={placeholder}
       aria-label={label}
-      data={data}
+      data={[...data, ...toggle]}
       value={value}
-      onChange={onChange}
-      renderOption={({ option }) => (
-        <Text size="sm" c={allowed.has(option.value) ? undefined : 'dimmed'}>
-          {option.label}
-        </Text>
-      )}
+      onChange={change}
+      dropdownOpened={opened}
+      onDropdownOpen={() => setOpened(true)}
+      onDropdownClose={() => {
+        if (keepOpen.current) {
+          keepOpen.current = false;
+          return;
+        }
+        setOpened(false);
+      }}
+      // Переключатель не отсеивается поиском и остаётся последним.
+      filter={({ options, search, limit }) => [
+        ...(defaultOptionsFilter({
+          options: options.filter((option) => !('value' in option) || option.value !== TOGGLE),
+          search,
+          limit,
+        }) as ComboboxParsedItem<string>[]),
+        ...options.filter((option) => 'value' in option && option.value === TOGGLE),
+      ]}
+      renderOption={({ option }) =>
+        option.value === TOGGLE ? (
+          <Text size="sm" c="blue">
+            {option.label}
+          </Text>
+        ) : (
+          <Text size="sm" c={allowed.has(option.value) ? undefined : 'dimmed'}>
+            {option.label}
+          </Text>
+        )
+      }
       clearable
       searchable={searchable}
     />
