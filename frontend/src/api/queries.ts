@@ -33,6 +33,8 @@ export const queryKeys = {
   clientBookingList: ["clients", "bookings"] as const,
   clientBookings: (clientId: string) =>
     ["clients", "bookings", clientId] as const,
+  scheduleRules: ["schedule", "rules"] as const,
+  scheduleExceptions: ["schedule", "exceptions"] as const,
   inquiries: ["inquiries"] as const,
   inquiryList: (filters: InquiryFilters) =>
     [
@@ -547,6 +549,139 @@ export function useRejectInquiry() {
         api.POST("/api/v1/inquiries/{inquiry_id}/rejection", {
           params: { path: { inquiry_id: inquiryId } },
           body: { reason },
+        }),
+      ),
+    onSettled: invalidate,
+  });
+}
+
+/** Правила расписания, в том числе завершённые (ADR-0053). Меняются редко — без
+ * регулярного обновления. */
+export function useScheduleRules() {
+  return useQuery({
+    queryKey: queryKeys.scheduleRules,
+    queryFn: () => unwrap(api.GET("/api/v1/schedule-rules")),
+  });
+}
+
+export function useScheduleExceptions() {
+  return useQuery({
+    queryKey: queryKeys.scheduleExceptions,
+    queryFn: () => unwrap(api.GET("/api/v1/schedule-exceptions")),
+  });
+}
+
+/** Изменение расписания создаёт и удаляет слоты: вместе с правилами и исключениями —
+ * календарь и значки навигации. */
+function useInvalidateSchedule() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["schedule"] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.slots }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.alerts }),
+    ]);
+}
+
+export type ScheduleRuleFields = Omit<Schemas["ScheduleRuleIn"], "weekday" | "valid_from">;
+
+export interface RulesCreation {
+  /** Дни, на которые правило создано, и итог по каждому. */
+  created: { weekday: number; change: Schemas["ScheduleRuleChangeOut"] }[];
+  /** Дни, на которые сервер правило не принял, и причина. */
+  failed: { weekday: number; message: string }[];
+}
+
+/** Правило в API — на один день недели. Несколько дней — по запросу на день, по
+ * очереди; запросы не атомарны, итог говорит, какие дни не создались. */
+export function useCreateScheduleRules() {
+  const invalidate = useInvalidateSchedule();
+  return useMutation({
+    mutationFn: async ({
+      weekdays,
+      validFrom,
+      fields,
+    }: {
+      weekdays: number[];
+      validFrom: string;
+      fields: ScheduleRuleFields;
+    }): Promise<RulesCreation> => {
+      const result: RulesCreation = { created: [], failed: [] };
+      for (const weekday of weekdays) {
+        try {
+          const change = await unwrap(
+            api.POST("/api/v1/schedule-rules", {
+              body: { ...fields, weekday, valid_from: validFrom },
+            }),
+          );
+          result.created.push({ weekday, change });
+        } catch (error) {
+          if (!(error instanceof ApiError)) {
+            throw error;
+          }
+          result.failed.push({ weekday, message: error.message });
+        }
+      }
+      return result;
+    },
+    onSettled: invalidate,
+  });
+}
+
+/** Изменение правила с даты: старое завершается, новое действует с `date_from`
+ * (ADR-0053). */
+export function useReplaceScheduleRule() {
+  const invalidate = useInvalidateSchedule();
+  return useMutation({
+    mutationFn: ({
+      ruleId,
+      body,
+    }: {
+      ruleId: string;
+      body: Schemas["ScheduleRuleReplacementIn"];
+    }) =>
+      unwrap(
+        api.POST("/api/v1/schedule-rules/{rule_id}/replacement", {
+          params: { path: { rule_id: ruleId } },
+          body,
+        }),
+      ),
+    onSettled: invalidate,
+  });
+}
+
+export function useEndScheduleRule() {
+  const invalidate = useInvalidateSchedule();
+  return useMutation({
+    mutationFn: ({ ruleId, dateFrom }: { ruleId: string; dateFrom: string }) =>
+      unwrap(
+        api.POST("/api/v1/schedule-rules/{rule_id}/end", {
+          params: { path: { rule_id: ruleId } },
+          body: { date_from: dateFrom },
+        }),
+      ),
+    onSettled: invalidate,
+  });
+}
+
+/** Исключение не меняет созданные слоты: ответ называет задетые, отменяет их оператор
+ * (ADR-0030, ADR-0053). */
+export function useCreateScheduleException() {
+  const invalidate = useInvalidateSchedule();
+  return useMutation({
+    mutationFn: (body: Schemas["ScheduleExceptionIn"]) =>
+      unwrap(api.POST("/api/v1/schedule-exceptions", { body })),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteScheduleException() {
+  const invalidate = useInvalidateSchedule();
+  return useMutation({
+    mutationFn: (exceptionId: string) =>
+      unwrap(
+        api.DELETE("/api/v1/schedule-exceptions/{exception_id}", {
+          params: { path: { exception_id: exceptionId } },
         }),
       ),
     onSettled: invalidate,
