@@ -31,6 +31,23 @@ Python 3.12+, uv, PostgreSQL, SQLAlchemy 2.0 + Alembic, async-сценарии.
 - В начале: `git fetch --prune origin` и сверка с `origin/master` — локальный `master`
   может отставать, PR сливаются на GitHub. Состояние веток и `docs/status.md` смотри
   по `origin/master`, не по локальной копии.
+- Сразу после fetch проверь, где стоишь (`git status -sb`, `git branch --show-current`).
+  Сессия часто начинается в ветке прошлой задачи. Порядок проверок:
+  1. Есть незакоммиченные изменения (в индексе, в рабочей копии, неотслеживаемые
+     файлы) — назови файлы и остановись. Ветку не переключай, ничего не прячь
+     (`stash`, `reset`, `checkout --`) без ответа владельца.
+  2. `HEAD` уже в `origin/master` (`git merge-base --is-ancestor HEAD origin/master`) —
+     ветка слита. Переходи в `master` и подтягивай его:
+     `git switch master && git merge --ff-only origin/master`. `master` занят другим
+     worktree — `git switch --detach origin/master`.
+  3. Есть коммиты, которых нет на GitHub (`git log --oneline origin/<ветка>..HEAD`,
+     а ветки на `origin` нет — `git log --oneline origin/master..HEAD`) — скажи, что
+     в ветке непушеные коммиты, перечисли их и остановись.
+  4. Иначе ветка запушена, но не слита — скажи об этом, дай ссылку на создание PR и
+     остановись.
+
+  В случаях 1, 3, 4 новую задачу не начинай, пока владелец не решит, что делать со
+  старой веткой.
 - Затем прочитай `docs/status.md`. Задача расходится с ним — скажи об этом до начала
   работы.
 - В конце: перезапиши `docs/status.md` (в работе, следующее, ждёт решения, дата) в том

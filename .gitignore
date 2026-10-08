@@ -9,3 +9,6 @@ build/
 *.egg-info/
 .env
 node_modules/
+
+# Рабочие копии агентов
+.claude/worktrees/
