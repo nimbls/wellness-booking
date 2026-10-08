@@ -492,8 +492,14 @@ export interface components {
          * @enum {string}
          */
         BookingStatus: "active" | "needs_attention" | "cancelled_by_client" | "completed" | "no_show";
-        /** CatalogOut */
+        /**
+         * CatalogOut
+         * @description `timezone` — часовой пояс центра (IANA, например `Europe/Moscow`): в нём интерфейс
+         *     показывает время и делит слоты по дням (ADR-0029, ADR-0052).
+         */
         CatalogOut: {
+            /** Timezone */
+            timezone: string;
             /** Rooms */
             rooms: components["schemas"]["RoomOut"][];
             /** Specialists */
