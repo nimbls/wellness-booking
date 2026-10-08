@@ -11,6 +11,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 import { ApiError } from './api/client';
 import { LoginPage } from './auth/LoginPage';
 import { RequireToken } from './auth/RequireToken';
+import { CalendarPage } from './calendar/CalendarPage';
 import { AppLayout } from './layout/AppLayout';
 import { CatalogPage } from './pages/CatalogPage';
 import { Placeholder } from './pages/Placeholder';
@@ -47,9 +48,7 @@ const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: (
-          <Placeholder title="Календарь" next="Блок «Сейчас», месяц и список дня — следующая часть." />
-        ),
+        element: <CalendarPage />,
       },
       {
         path: 'inquiries',

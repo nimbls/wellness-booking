@@ -22,7 +22,7 @@ import { clearToken } from '../auth/token';
 import { NAV_ITEMS, type NavItem } from './navigation';
 
 // Телефон — нижняя панель, ПК — боковая (ADR-0049). Граница — брейкпоинт `sm` Mantine.
-const MOBILE_QUERY = '(max-width: 47.99em)';
+export const MOBILE_QUERY = '(max-width: 47.99em)';
 
 export function AppLayout() {
   const isMobile = useMediaQuery(MOBILE_QUERY) ?? false;
