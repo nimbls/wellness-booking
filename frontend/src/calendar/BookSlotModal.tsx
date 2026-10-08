@@ -12,16 +12,20 @@ import {
   Stack,
   Text,
   TextInput,
-  Textarea,
   UnstyledButton,
 } from '@mantine/core';
-import { useForm } from '@mantine/form';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { type ReactNode, useState } from 'react';
 
 import { ApiError, type Schemas } from '../api/client';
 import { useBookSlot, useClientSearch, useCreateClient } from '../api/queries';
+import {
+  NewClientFields,
+  toClientIn,
+  useNewClientForm,
+  valuesFromSearch,
+} from '../clients/NewClientFields';
 import { formatAmount, toKopecks } from '../format';
 
 export type ClientBrief = Pick<Schemas['ClientBriefOut'], 'id' | 'full_name' | 'phone'>;
@@ -64,20 +68,7 @@ export function BookSlotModal({
 
   const createClient = useCreateClient();
   const bookSlot = useBookSlot();
-  const newClient = useForm({
-    initialValues: {
-      full_name: '',
-      phone: '',
-      email: '',
-      reason_for_visit: '',
-      health_notes: '',
-      internal_notes: '',
-    },
-    validate: {
-      full_name: (value) => (value.trim() ? null : 'Укажите ФИО'),
-      phone: (value) => (value.replace(/\D/g, '').length >= 11 ? null : 'Телефон с кодом страны'),
-    },
-  });
+  const newClient = useNewClientForm();
 
   const priceKopecks = typeof price === 'number' ? toKopecks(price) : servicePrice;
   const discount = discountType === 'none' || typeof discountValue !== 'number'
@@ -89,9 +80,7 @@ export function BookSlotModal({
   const discountMissing = discountType !== 'none' && discount === null;
 
   function startNewClient() {
-    // Набранное в поиске переносится в форму: цифры — в телефон, остальное — в ФИО.
-    const typed = query.trim();
-    newClient.setValues(/\d/.test(typed) ? { phone: typed } : { full_name: typed });
+    newClient.setValues(valuesFromSearch(query));
     setCreating(true);
   }
 
@@ -103,14 +92,7 @@ export function BookSlotModal({
       }
       const values = newClient.getValues();
       try {
-        target = await createClient.mutateAsync({
-          full_name: values.full_name.trim(),
-          phone: values.phone,
-          email: values.email.trim() || null,
-          reason_for_visit: values.reason_for_visit.trim() || null,
-          health_notes: values.health_notes.trim() || null,
-          internal_notes: values.internal_notes.trim() || null,
-        });
+        target = await createClient.mutateAsync(toClientIn(values));
       } catch (error) {
         // Телефон уже у клиента — показываем его в поиске, второго не заводим (ADR-0055).
         if (error instanceof ApiError && error.error === 'ClientPhoneTaken') {
@@ -173,35 +155,7 @@ export function BookSlotModal({
                 К поиску
               </Anchor>
             </Group>
-            <TextInput label="ФИО" withAsterisk maxLength={200} {...newClient.getInputProps('full_name')} />
-            <TextInput
-              label="Телефон"
-              withAsterisk
-              type="tel"
-              placeholder="+7 900 000-00-00"
-              maxLength={32}
-              {...newClient.getInputProps('phone')}
-            />
-            <TextInput label="Эл. почта" type="email" maxLength={254} {...newClient.getInputProps('email')} />
-            <Textarea
-              label="Причина обращения"
-              autosize
-              maxLength={4000}
-              {...newClient.getInputProps('reason_for_visit')}
-            />
-            <Textarea
-              label="Состояние здоровья, жалобы"
-              autosize
-              maxLength={4000}
-              {...newClient.getInputProps('health_notes')}
-            />
-            <Textarea
-              label="Служебные пометки"
-              description="Клиенту не показываются"
-              autosize
-              maxLength={4000}
-              {...newClient.getInputProps('internal_notes')}
-            />
+            <NewClientFields form={newClient} />
           </Stack>
         ) : (
           <ClientSearch query={query} onQuery={setQuery} onPick={setClient} onNew={startNewClient} />

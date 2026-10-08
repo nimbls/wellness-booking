@@ -1,6 +1,5 @@
 import {
   Alert,
-  Anchor,
   Badge,
   Button,
   Drawer,
@@ -22,6 +21,7 @@ import { BookSlotModal } from '../calendar/BookSlotModal';
 import { formatTimeRange } from '../calendar/dates';
 import { useSlotLabels } from '../calendar/slotLabels';
 import { useNow } from '../calendar/useNow';
+import { ClientDetails } from '../clients/ClientDetails';
 import { INQUIRY_STATUS, isOpenInquiry, useInquiryWishes } from './labels';
 import { SlotPickerModal } from './SlotPickerModal';
 
@@ -107,7 +107,7 @@ function InquiryDetails({ inquiry }: { inquiry: Inquiry }) {
         </Badge>
       </Group>
       {inquiry.client ? (
-        <ClientDetails clientId={inquiry.client.id} />
+        <InquiryClient clientId={inquiry.client.id} />
       ) : (
         <Alert color="gray">Клиент удалён — записать можно только другого клиента.</Alert>
       )}
@@ -133,8 +133,8 @@ function InquiryDetails({ inquiry }: { inquiry: Inquiry }) {
   );
 }
 
-/** Данные клиента из заявки: по ним оператор решает, куда записать. */
-function ClientDetails({ clientId }: { clientId: string }) {
+/** Клиент заявки целиком: причина обращения и здоровье. */
+function InquiryClient({ clientId }: { clientId: string }) {
   const { data: client, isPending, error } = useClient(clientId);
 
   if (isPending) {
@@ -144,46 +144,13 @@ function ClientDetails({ clientId }: { clientId: string }) {
     return <Alert color="red">{error.message}</Alert>;
   }
 
-  const notes = [
-    { label: 'Причина обращения', value: client.reason_for_visit },
-    { label: 'Здоровье, жалобы', value: client.health_notes },
-    { label: 'Служебные пометки', value: client.internal_notes },
-  ].filter((note) => note.value);
-
   return (
     <Stack gap="xs">
-      <div>
-        <Text fw={600}>{client.full_name}</Text>
-        <Group gap="md">
-          <Anchor href={`tel:${client.phone}`} size="sm">
-            {client.phone}
-          </Anchor>
-          {client.email && (
-            <Anchor href={`mailto:${client.email}`} size="sm">
-              {client.email}
-            </Anchor>
-          )}
-        </Group>
-        {Object.entries(client.socials).map(([network, handle]) => (
-          <Text key={network} size="sm" c="dimmed">
-            {network}: {handle}
-          </Text>
-        ))}
-      </div>
+      <ClientDetails client={client} />
       {client.anonymized_at && (
         // Обезличенного не записывают (ADR-0034).
         <Alert color="gray">Клиент обезличен — записать можно только другого клиента.</Alert>
       )}
-      {notes.map((note) => (
-        <div key={note.label}>
-          <Text size="sm" c="dimmed">
-            {note.label}
-          </Text>
-          <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-            {note.value}
-          </Text>
-        </div>
-      ))}
     </Stack>
   );
 }

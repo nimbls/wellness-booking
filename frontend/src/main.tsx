@@ -15,9 +15,9 @@ import { LoginPage } from './auth/LoginPage';
 import { RequireToken } from './auth/RequireToken';
 import { CalendarPage } from './calendar/CalendarPage';
 import { CatalogPage } from './catalog/CatalogPage';
+import { ClientsPage } from './clients/ClientsPage';
 import { InquiriesPage } from './inquiries/InquiriesPage';
 import { AppLayout } from './layout/AppLayout';
-import { Placeholder } from './pages/Placeholder';
 
 function showError(error: Error) {
   // 401 уже вернул на экран входа (api/client.ts).
@@ -54,10 +54,7 @@ const router = createBrowserRouter([
         element: <CalendarPage />,
       },
       { path: 'inquiries', element: <InquiriesPage /> },
-      {
-        path: 'clients',
-        element: <Placeholder title="Клиенты" next="Поиск и карточка клиента — в следующих частях." />,
-      },
+      { path: 'clients', element: <ClientsPage /> },
       { path: 'catalog', element: <CatalogPage /> },
     ],
   },

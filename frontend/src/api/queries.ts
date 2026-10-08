@@ -17,6 +17,8 @@ export const queryKeys = {
   slot: (slotId: string) => ['slots', 'one', slotId] as const,
   clientSearch: (query: string) => ['clients', 'search', query] as const,
   client: (clientId: string) => ['clients', 'one', clientId] as const,
+  clientBookingList: ['clients', 'bookings'] as const,
+  clientBookings: (clientId: string) => ['clients', 'bookings', clientId] as const,
   inquiries: ['inquiries'] as const,
   inquiryList: (filters: InquiryFilters) =>
     ['inquiries', 'list', filters.statuses.join(','), filters.dateFrom, filters.dateTo] as const,
@@ -249,13 +251,15 @@ export function useSlot(slotId: string | null) {
   });
 }
 
-/** После отметки меняются брони слота, счётчики в календаре и значки навигации. */
+/** После отметки меняются брони слота и клиента, счётчики в календаре и значки
+ * навигации. */
 function useInvalidateBookings() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.slots }),
       queryClient.invalidateQueries({ queryKey: queryKeys.alerts }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.clientBookingList }),
     ]);
 }
 
@@ -338,6 +342,40 @@ export interface InquiryFilters {
   statuses: Schemas['InquiryStatus'][];
   dateFrom: string | null;
   dateTo: string | null;
+}
+
+/** Брони клиента со слотами, сначала самые поздние. */
+export function useClientBookings(clientId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.clientBookings(clientId ?? ''),
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/clients/{client_id}/bookings', {
+          params: { path: { client_id: clientId ?? '' } },
+        }),
+      ),
+    enabled: clientId !== null,
+  });
+}
+
+/** Обезличивание необратимо (ADR-0016). Имя меняется везде, где клиент показан: в поиске,
+ * бронях слотов и заявках. */
+export function useAnonymizeClient() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (clientId: string) =>
+      unwrap(
+        api.POST('/api/v1/clients/{client_id}/anonymization', {
+          params: { path: { client_id: clientId } },
+        }),
+      ),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['clients'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.slots }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.inquiries }),
+      ]),
+  });
 }
 
 /** Заявки по фильтрам, сначала самые старые (ADR-0048). Их разбирают несколько
