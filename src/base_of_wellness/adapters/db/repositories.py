@@ -78,6 +78,7 @@ class _Rows[T: Entity]:
         with_deleted: bool = False,
         order_by: tuple[ColumnElement[Any], ...] = (),
         limit: int | None = None,
+        offset: int = 0,
     ) -> list[T]:
         query = select(self._table).where(*where)
         if not with_deleted:
@@ -87,6 +88,8 @@ class _Rows[T: Entity]:
         query = query.order_by(*order_by, self.column("created_at"), self.column("id"))
         if limit is not None:
             query = query.limit(limit)
+        if offset:
+            query = query.offset(offset)
         result = await self._session.execute(query)
         return [self._entity(**row) for row in result.mappings()]
 
@@ -288,7 +291,7 @@ class SqlClientRepository:
         return found[0] if found else None
 
     async def search(
-        self, *, phone_part: str | None, name_parts: Collection[str], limit: int
+        self, *, phone_part: str | None, name_parts: Collection[str], limit: int, offset: int = 0
     ) -> list[Client]:
         # Части — только цифры или только буквы (`search_clients`): знаков LIKE в них нет.
         name = func.replace(func.lower(self._rows.column("full_name")), "ё", "е")
@@ -297,7 +300,7 @@ class SqlClientRepository:
             where.append(self._rows.column("phone").contains(phone_part))
         where.extend(name.contains(part) for part in name_parts)
         return await self._rows.find(
-            *where, order_by=(self._rows.column("full_name"),), limit=limit
+            *where, order_by=(self._rows.column("full_name"),), limit=limit, offset=offset
         )
 
     async def add(self, client: Client) -> None:

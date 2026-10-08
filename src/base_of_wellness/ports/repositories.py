@@ -136,11 +136,12 @@ class ClientRepository(Protocol):
         ...
 
     async def search(
-        self, *, phone_part: str | None, name_parts: Collection[str], limit: int
+        self, *, phone_part: str | None, name_parts: Collection[str], limit: int, offset: int = 0
     ) -> list[Client]:
-        """Не больше `limit` клиентов по алфавиту `full_name`, обезличенные не ищутся.
-        В телефоне есть цифры `phone_part`; каждая из `name_parts` — в нижнем регистре,
-        «ё» заменена на «е» — входит в `full_name`, приведённое так же (ADR-0055)."""
+        """Не больше `limit` клиентов по алфавиту `full_name` после первых `offset`,
+        обезличенные не ищутся. В телефоне есть цифры `phone_part`; каждая из
+        `name_parts` — в нижнем регистре, «ё» заменена на «е» — входит в `full_name`,
+        приведённое так же. Без условий — все клиенты (ADR-0055, ADR-0059)."""
         ...
 
     async def add(self, client: Client) -> None: ...
