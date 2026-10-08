@@ -1,11 +1,11 @@
-import { ActionIcon, Group, Loader, Modal, Select, Stack, Text } from '@mantine/core';
+import { ActionIcon, Group, Loader, Modal, Stack, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 
 import type { Schemas } from '../api/client';
-import { type SlotFilters, useCatalog, useSlots } from '../api/queries';
+import { type SlotFilters, useSlots } from '../api/queries';
 import { dayKey } from '../calendar/dates';
 import { SlotFiltersBar } from '../calendar/SlotFiltersBar';
 import { SlotRow } from '../calendar/SlotRow';
@@ -36,7 +36,6 @@ export function SlotPickerModal({ inquiry, opened, onPick, onClose }: SlotPicker
     specialistId: inquiry.specialist_id,
   });
   const [serviceId, setServiceId] = useState<string | null>(inquiry.service_id);
-  const { data: catalog } = useCatalog();
   const to = from.add(WINDOW_DAYS - 1, 'day');
   const { data: slots, isPending } = useSlots(dayKey(from), dayKey(to), filters);
 
@@ -52,8 +51,6 @@ export function SlotPickerModal({ inquiry, opened, onPick, onClose }: SlotPicker
     const key = dayKey(slot.starts_at);
     byDay.set(key, [...(byDay.get(key) ?? []), slot]);
   }
-  const services =
-    catalog?.services.map((service) => ({ value: service.id, label: service.name })) ?? [];
 
   return (
     <Modal opened={opened} onClose={onClose} title="Выбор занятия" size="lg" fullScreen={isMobile}>
@@ -78,15 +75,12 @@ export function SlotPickerModal({ inquiry, opened, onPick, onClose }: SlotPicker
             <IconChevronRight size={20} />
           </ActionIcon>
         </Group>
-        <Select
-          placeholder="Все услуги"
-          aria-label="Услуга"
-          data={services}
-          value={serviceId}
-          onChange={setServiceId}
-          clearable
+        <SlotFiltersBar
+          filters={filters}
+          onChange={setFilters}
+          serviceId={serviceId}
+          onServiceChange={setServiceId}
         />
-        <SlotFiltersBar filters={filters} onChange={setFilters} />
         {isPending && <Loader size="sm" />}
         {slots && open.length === 0 && (
           <Text c="dimmed">Свободных занятий нет — смените неделю или уберите фильтры</Text>
