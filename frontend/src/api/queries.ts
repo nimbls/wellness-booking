@@ -18,6 +18,8 @@ export const queryKeys = {
   clientSearch: (query: string) => ['clients', 'search', query] as const,
   client: (clientId: string) => ['clients', 'one', clientId] as const,
   inquiries: ['inquiries'] as const,
+  inquiryList: (filters: InquiryFilters) =>
+    ['inquiries', 'list', filters.statuses.join(','), filters.dateFrom, filters.dateTo] as const,
 };
 
 /** Счётчики для значков навигации (ADR-0048); обновляются раз в минуту. */
@@ -330,12 +332,31 @@ export function useClient(clientId: string | null) {
   });
 }
 
-/** Заявки `new` и `overdue`, сначала самые старые (ADR-0048). Их разбирают несколько
+/** Статусы заявок и местные даты центра создания включительно; `null` — без границы
+ * (ADR-0056). */
+export interface InquiryFilters {
+  statuses: Schemas['InquiryStatus'][];
+  dateFrom: string | null;
+  dateTo: string | null;
+}
+
+/** Заявки по фильтрам, сначала самые старые (ADR-0048). Их разбирают несколько
  * операторов — обновление раз в минуту. */
-export function useInquiries() {
+export function useInquiries(filters: InquiryFilters) {
   return useQuery({
-    queryKey: queryKeys.inquiries,
-    queryFn: () => unwrap(api.GET('/api/v1/inquiries')),
+    queryKey: queryKeys.inquiryList(filters),
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/inquiries', {
+          params: {
+            query: {
+              status: filters.statuses,
+              date_from: filters.dateFrom ?? undefined,
+              date_to: filters.dateTo ?? undefined,
+            },
+          },
+        }),
+      ),
     refetchInterval: 60_000,
   });
 }

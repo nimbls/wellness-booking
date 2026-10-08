@@ -355,8 +355,20 @@ class MemoryInquiryRepository:
     async def update(self, inquiry: Inquiry) -> None:
         self._items[inquiry.id] = inquiry
 
-    async def list_by_statuses(self, statuses: Collection[InquiryStatus]) -> list[Inquiry]:
-        return [inquiry for inquiry in _all_alive(self._items) if inquiry.status in statuses]
+    async def list_by_statuses(
+        self,
+        statuses: Collection[InquiryStatus],
+        *,
+        created_from: datetime | None = None,
+        created_before: datetime | None = None,
+    ) -> list[Inquiry]:
+        return [
+            inquiry
+            for inquiry in _all_alive(self._items)
+            if inquiry.status in statuses
+            and (created_from is None or inquiry.created_at >= created_from)
+            and (created_before is None or inquiry.created_at < created_before)
+        ]
 
 
 class MemoryVisitRepository:

@@ -10,6 +10,13 @@ export const INQUIRY_STATUS: Record<Schemas['InquiryStatus'], { label: string; c
   rejected: { label: 'Отказ', color: 'gray' },
 };
 
+/** Заявки, которые ещё ждут записи или отказа. */
+export const OPEN_INQUIRY_STATUSES: Schemas['InquiryStatus'][] = ['new', 'overdue'];
+
+export function isOpenInquiry(inquiry: Schemas['InquiryOut']): boolean {
+  return OPEN_INQUIRY_STATUSES.includes(inquiry.status);
+}
+
 export interface InquiryWish {
   label: string;
   value: string;

@@ -22,7 +22,7 @@ import { BookSlotModal } from '../calendar/BookSlotModal';
 import { formatTimeRange } from '../calendar/dates';
 import { useSlotLabels } from '../calendar/slotLabels';
 import { useNow } from '../calendar/useNow';
-import { INQUIRY_STATUS, useInquiryWishes } from './labels';
+import { INQUIRY_STATUS, isOpenInquiry, useInquiryWishes } from './labels';
 import { SlotPickerModal } from './SlotPickerModal';
 
 type Inquiry = Schemas['InquiryEntryOut'];
@@ -34,7 +34,8 @@ interface InquiryDrawerProps {
   onClose: () => void;
 }
 
-/** Заявка: клиент, пожелания, запись на подобранное занятие или отказ (`lifecycle.md`). */
+/** Заявка: клиент, пожелания, запись на подобранное занятие или отказ (`lifecycle.md`).
+ * Разобранная (`booked`, `rejected`) — только для просмотра. */
 export function InquiryDrawer({ inquiry, isMobile, onClose }: InquiryDrawerProps) {
   const [step, setStep] = useState<'view' | 'pick' | 'reject'>('view');
   const [chosen, setChosen] = useState<Slot | null>(null);
@@ -56,12 +57,14 @@ export function InquiryDrawer({ inquiry, isMobile, onClose }: InquiryDrawerProps
       {inquiry && (
         <>
           <InquiryDetails inquiry={inquiry} />
-          <Group grow mt="lg">
-            <Button onClick={() => setStep('pick')}>Записать</Button>
-            <Button color="red" variant="light" onClick={() => setStep('reject')}>
-              Отказать
-            </Button>
-          </Group>
+          {isOpenInquiry(inquiry) && (
+            <Group grow mt="lg">
+              <Button onClick={() => setStep('pick')}>Записать</Button>
+              <Button color="red" variant="light" onClick={() => setStep('reject')}>
+                Отказать
+              </Button>
+            </Group>
+          )}
           {/* Подбор остаётся смонтированным под записью: «Другое занятие» вернёт к той же
               неделе и фильтрам. */}
           {step === 'pick' && (

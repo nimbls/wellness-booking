@@ -49,7 +49,7 @@
       },
       "get": {
         "summary": "List Inquiries",
-        "description": "Заявки в статусах `status` (можно повторять), по умолчанию `new` и `overdue`.",
+        "description": "Заявки в статусах `status` (можно повторять), по умолчанию `new` и `overdue`,\nсозданные в местные даты центра с `date_from` по `date_to` включительно; без даты —\nбез границы с этой стороны (ADR-0056).",
         "operationId": "list_inquiries_api_v1_inquiries_get",
         "security": [
           {
@@ -74,6 +74,40 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
             }
           }
         ],

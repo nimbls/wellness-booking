@@ -138,10 +138,23 @@ def create_app(
     async def list_inquiries(
         uow: Uow,
         status: Annotated[list[InquiryStatus] | None, Query()] = None,
+        date_from: Annotated[date | None, Query()] = None,
+        date_to: Annotated[date | None, Query()] = None,
     ) -> list[InquiryEntryOut]:
-        """Заявки в статусах `status` (можно повторять), по умолчанию `new` и `overdue`."""
+        """Заявки в статусах `status` (можно повторять), по умолчанию `new` и `overdue`,
+        созданные в местные даты центра с `date_from` по `date_to` включительно; без даты —
+        без границы с этой стороны (ADR-0056)."""
+        if date_from is not None and date_to is not None and date_to < date_from:
+            raise InvalidPeriod("date_to раньше date_from")
         entries = await application.list_inquiries(
-            uow, statuses=set(status or (InquiryStatus.NEW, InquiryStatus.OVERDUE))
+            uow,
+            statuses=set(status or (InquiryStatus.NEW, InquiryStatus.OVERDUE)),
+            created_from=None if date_from is None else datetime.combine(date_from, time(), tz),
+            created_before=(
+                None
+                if date_to is None
+                else datetime.combine(date_to + timedelta(days=1), time(), tz)
+            ),
         )
         return [
             InquiryEntryOut.model_validate(

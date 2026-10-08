@@ -13,7 +13,9 @@ export interface paths {
         };
         /**
          * List Inquiries
-         * @description Заявки в статусах `status` (можно повторять), по умолчанию `new` и `overdue`.
+         * @description Заявки в статусах `status` (можно повторять), по умолчанию `new` и `overdue`,
+         *     созданные в местные даты центра с `date_from` по `date_to` включительно; без даты —
+         *     без границы с этой стороны (ADR-0056).
          */
         get: operations["list_inquiries_api_v1_inquiries_get"];
         put?: never;
@@ -1796,6 +1798,8 @@ export interface operations {
         parameters: {
             query?: {
                 status?: components["schemas"]["InquiryStatus"][] | null;
+                date_from?: string | null;
+                date_to?: string | null;
             };
             header?: never;
             path?: never;

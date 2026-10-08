@@ -201,7 +201,16 @@ class InquiryRepository(Protocol):
 
     async def update(self, inquiry: Inquiry) -> None: ...
 
-    async def list_by_statuses(self, statuses: Collection[InquiryStatus]) -> list[Inquiry]: ...
+    async def list_by_statuses(
+        self,
+        statuses: Collection[InquiryStatus],
+        *,
+        created_from: datetime | None = None,
+        created_before: datetime | None = None,
+    ) -> list[Inquiry]:
+        """Заявки в статусах `statuses`; границы `created_at` — `[created_from, created_before)`,
+        пустая граница не ограничивает."""
+        ...
 
 
 class VisitRepository(Protocol):
