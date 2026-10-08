@@ -145,6 +145,26 @@ async def cancel_slot(
     return slot
 
 
+async def change_slot_capacity(
+    uow: UnitOfWork,
+    *,
+    slot_id: UUID,
+    capacity: int,
+    now: datetime | None = None,
+) -> Slot:
+    """Оператор меняет вместимость слота, но не ниже числа броней, занимающих места
+    (ADR-0053). Правило расписания слота не меняется."""
+    now = now or utcnow()
+    async with uow:
+        slot = await uow.slots.get_for_update(slot_id)
+        if slot is None:
+            raise NotFound(f"Слот {slot_id} не найден")
+        slot.change_capacity(capacity, occupied=await uow.bookings.count_occupying(slot_id), at=now)
+        await uow.slots.update(slot)
+        await uow.commit()
+    return slot
+
+
 @dataclass(frozen=True, kw_only=True)
 class SlotSummary:
     """Слот и счётчики его броней для расписания (ADR-0048)."""
@@ -187,6 +207,13 @@ async def list_slots(
             and (specialist_id is None or slot.specialist_id == specialist_id)
         ]
         bookings = await uow.bookings.list_by_slots({slot.id for slot in slots})
+    return summarize_slots(slots, bookings, now=now)
+
+
+def summarize_slots(
+    slots: list[Slot], bookings: list[Booking], *, now: datetime
+) -> list[SlotSummary]:
+    """Сводки слотов по времени начала со счётчиками их броней (ADR-0048)."""
     by_slot: dict[UUID, list[Booking]] = {}
     for booking in bookings:
         by_slot.setdefault(booking.slot_id, []).append(booking)

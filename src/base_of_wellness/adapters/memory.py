@@ -98,10 +98,34 @@ class MemorySlotRepository:
             if not slot.is_deleted and starts_from <= slot.starts_at < starts_before
         ]
 
+    async def list_for_update_by_rule(self, rule_id: UUID, *, date_from: date) -> list[Slot]:
+        return [
+            slot
+            for slot in _all_alive(self._items)
+            if slot.schedule_rule_id == rule_id
+            and slot.local_date is not None
+            and slot.local_date >= date_from
+        ]
+
+    async def last_generated_date(self) -> date | None:
+        return max(
+            (slot.local_date for slot in self._items.values() if slot.local_date is not None),
+            default=None,
+        )
+
 
 class MemoryScheduleRuleRepository:
     def __init__(self, items: dict[UUID, ScheduleRule]) -> None:
         self._items = items
+
+    async def get_for_update(self, rule_id: UUID) -> ScheduleRule | None:
+        return _alive(self._items, rule_id)
+
+    async def add(self, rule: ScheduleRule) -> None:
+        self._items[rule.id] = rule
+
+    async def update(self, rule: ScheduleRule) -> None:
+        self._items[rule.id] = rule
 
     async def list_valid_between(self, *, date_from: date, date_to: date) -> list[ScheduleRule]:
         return [
@@ -112,10 +136,22 @@ class MemoryScheduleRuleRepository:
             and (rule.valid_until is None or rule.valid_until >= date_from)
         ]
 
+    async def list(self) -> list[ScheduleRule]:
+        return _all_alive(self._items)
+
 
 class MemoryScheduleExceptionRepository:
     def __init__(self, items: dict[UUID, ScheduleException]) -> None:
         self._items = items
+
+    async def get_for_update(self, exception_id: UUID) -> ScheduleException | None:
+        return _alive(self._items, exception_id)
+
+    async def add(self, exception: ScheduleException) -> None:
+        self._items[exception.id] = exception
+
+    async def update(self, exception: ScheduleException) -> None:
+        self._items[exception.id] = exception
 
     async def list_overlapping(self, *, date_from: date, date_to: date) -> list[ScheduleException]:
         return [
@@ -124,10 +160,19 @@ class MemoryScheduleExceptionRepository:
             if not exc.is_deleted and exc.date_from <= date_to and exc.date_to >= date_from
         ]
 
+    async def list(self) -> list[ScheduleException]:
+        return _all_alive(self._items)
+
 
 class MemorySpecialistServiceRepository:
     def __init__(self, items: dict[UUID, SpecialistService]) -> None:
         self._items = items
+
+    async def add(self, link: SpecialistService) -> None:
+        self._items[link.id] = link
+
+    async def update(self, link: SpecialistService) -> None:
+        self._items[link.id] = link
 
     async def list(self) -> list[SpecialistService]:
         return [link for link in self._items.values() if not link.is_deleted]
@@ -136,6 +181,12 @@ class MemorySpecialistServiceRepository:
 class MemoryRoomSpecialistRepository:
     def __init__(self, items: dict[UUID, RoomSpecialist]) -> None:
         self._items = items
+
+    async def add(self, link: RoomSpecialist) -> None:
+        self._items[link.id] = link
+
+    async def update(self, link: RoomSpecialist) -> None:
+        self._items[link.id] = link
 
     async def list(self) -> list[RoomSpecialist]:
         return [link for link in self._items.values() if not link.is_deleted]
@@ -217,8 +268,17 @@ class MemoryServiceRepository:
     async def get(self, service_id: UUID) -> Service | None:
         return _alive(self._items, service_id)
 
-    async def list(self) -> list[Service]:
-        return _all_alive(self._items)
+    async def get_for_update(self, service_id: UUID) -> Service | None:
+        return _alive(self._items, service_id)
+
+    async def add(self, service: Service) -> None:
+        self._items[service.id] = service
+
+    async def update(self, service: Service) -> None:
+        self._items[service.id] = service
+
+    async def list(self, *, with_deleted: bool = False) -> list[Service]:
+        return list(self._items.values()) if with_deleted else _all_alive(self._items)
 
 
 class MemorySpecialistRepository:
@@ -228,8 +288,17 @@ class MemorySpecialistRepository:
     async def get(self, specialist_id: UUID) -> Specialist | None:
         return _alive(self._items, specialist_id)
 
-    async def list(self) -> list[Specialist]:
-        return _all_alive(self._items)
+    async def get_for_update(self, specialist_id: UUID) -> Specialist | None:
+        return _alive(self._items, specialist_id)
+
+    async def add(self, specialist: Specialist) -> None:
+        self._items[specialist.id] = specialist
+
+    async def update(self, specialist: Specialist) -> None:
+        self._items[specialist.id] = specialist
+
+    async def list(self, *, with_deleted: bool = False) -> list[Specialist]:
+        return list(self._items.values()) if with_deleted else _all_alive(self._items)
 
 
 class MemoryRoomRepository:
@@ -239,8 +308,17 @@ class MemoryRoomRepository:
     async def get(self, room_id: UUID) -> Room | None:
         return _alive(self._items, room_id)
 
-    async def list(self) -> list[Room]:
-        return _all_alive(self._items)
+    async def get_for_update(self, room_id: UUID) -> Room | None:
+        return _alive(self._items, room_id)
+
+    async def add(self, room: Room) -> None:
+        self._items[room.id] = room
+
+    async def update(self, room: Room) -> None:
+        self._items[room.id] = room
+
+    async def list(self, *, with_deleted: bool = False) -> list[Room]:
+        return list(self._items.values()) if with_deleted else _all_alive(self._items)
 
 
 class MemoryInquiryRepository:

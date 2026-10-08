@@ -101,6 +101,17 @@ class Slot(Entity):
         self.status = SlotStatus.CANCELLED
         self.touch(at)
 
+    def change_capacity(self, capacity: int, *, occupied: int, at: datetime | None = None) -> None:
+        """Вместимость не меньше одного и не меньше броней, занимающих места (ADR-0053)."""
+        if capacity < 1:
+            raise InvalidSchedule("Вместимость должна быть положительной")
+        if capacity < occupied:
+            raise CapacityExceeded(
+                f"На слот {self.id} записано {occupied}, мест не может быть меньше"
+            )
+        self.capacity = capacity
+        self.touch(at)
+
     def ensure_can_book(
         self,
         *,

@@ -27,6 +27,7 @@ from base_of_wellness.domain.errors import (
     InvalidTransition,
     PriceChangeNotAllowed,
     SlotNotBookable,
+    StillInUse,
 )
 from base_of_wellness.domain.inquiry import Inquiry
 from base_of_wellness.domain.money import apply_discount, validate_discount, validate_price
@@ -93,6 +94,7 @@ __all__ = [
     "SlotStatus",
     "Specialist",
     "SpecialistService",
+    "StillInUse",
     "Visit",
     "apply_discount",
     "ensure_assignment_allowed",

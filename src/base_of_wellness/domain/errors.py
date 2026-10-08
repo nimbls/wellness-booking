@@ -50,5 +50,9 @@ class AlreadyDeleted(DomainError):
     pass
 
 
+class StillInUse(DomainError):
+    """Запись справочника ещё нужна действующим правилам или будущим слотам (ADR-0053)."""
+
+
 class ClientAnonymized(DomainError):
     pass
