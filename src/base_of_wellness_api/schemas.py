@@ -131,8 +131,12 @@ class RoomSpecialistOut(BaseModel):
 
 
 class CatalogOut(BaseModel):
+    """`timezone` — часовой пояс центра (IANA, например `Europe/Moscow`): в нём интерфейс
+    показывает время и делит слоты по дням (ADR-0029, ADR-0052)."""
+
     model_config = ConfigDict(from_attributes=True)
 
+    timezone: str
     rooms: list[RoomOut]
     specialists: list[SpecialistOut]
     services: list[ServiceOut]

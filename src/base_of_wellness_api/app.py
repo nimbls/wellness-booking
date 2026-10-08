@@ -133,7 +133,8 @@ def create_app(
 
     @router.get("/catalog")
     async def get_catalog(uow: Uow) -> CatalogOut:
-        return CatalogOut.model_validate(await application.get_catalog(uow))
+        catalog = await application.get_catalog(uow)
+        return CatalogOut.model_validate({**vars(catalog), "timezone": str(tz)})
 
     @router.get("/alerts")
     async def get_alerts(uow: Uow) -> AlertsOut:

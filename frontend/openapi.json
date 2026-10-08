@@ -1428,6 +1428,10 @@
       },
       "CatalogOut": {
         "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
           "rooms": {
             "items": {
               "$ref": "#/components/schemas/RoomOut"
@@ -1466,13 +1470,15 @@
         },
         "type": "object",
         "required": [
+          "timezone",
           "rooms",
           "specialists",
           "services",
           "specialist_services",
           "room_specialists"
         ],
-        "title": "CatalogOut"
+        "title": "CatalogOut",
+        "description": "`timezone` — часовой пояс центра (IANA, например `Europe/Moscow`): в нём интерфейс\nпоказывает время и делит слоты по дням (ADR-0029, ADR-0052)."
       },
       "ClientBookingOut": {
         "properties": {
