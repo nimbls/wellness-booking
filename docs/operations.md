@@ -1,6 +1,6 @@
 # Эксплуатация
 
-Сервер и всё, что лежит вне этого репозитория. Сведения проверены 2026-09-22;
+Сервер и всё, что лежит вне этого репозитория. Сведения проверены 2026-10-08;
 непроверенное — в конце файла. Секретов здесь нет и быть не должно.
 
 ## Сервер
@@ -13,28 +13,53 @@
 
 ## Что развёрнуто
 
-Сайт-заглушка «База здоровья», к этому репозиторию отношения не имеет (см. OQ-21).
-Docker Compose в `/opt/base-of-wellness`, git там нет:
+Docker Compose в `/opt/base-of-wellness`, git там нет. Лендинг-заглушка к этому
+репозиторию отношения не имеет. Модуль подключён через `include` из `bow/compose.yaml`
+(ADR-0045, ADR-0054, `deploy/README.md`):
 
 | Контейнер | Образ | Роль |
 |-----------|-------|------|
-| `base-of-wellness-nginx-1` | `nginx:1.27-alpine` | 80 и 443 наружу, TLS, прокси на `app:8000` |
-| `base-of-wellness-app-1` | `base-of-wellness-app` (python:3.12-slim) | FastAPI: `GET /` — лендинг, `/brand` — статика, остальное — 302 на `/` |
+| `base-of-wellness-nginx-1` | `nginx:1.27-alpine` | 80 и 443 наружу, TLS; `/app/` — статика интерфейса, `/api/` — `api:8000`, остальное — `app:8000` |
+| `base-of-wellness-app-1` | `base-of-wellness-app` (python:3.12-slim) | Лендинг: `GET /`, `/brand` — статика, остальное — 302 на `/` |
 | `base-of-wellness-certbot-1` | `certbot/certbot` | `certbot renew` раз в 12 часов |
+| `base-of-wellness-api-1` | `ghcr.io/nimbls/bow-backend:<коммит>` | API операторов, сети `bow-edge` и `bow-db` |
+| `base-of-wellness-postgres-1` | `postgres:17` | БД `bow`, том `postgres-data`, только сеть `bow-db` |
 
-На сервере нет БД, API, миграций, cron, CI и мониторинга.
+- Интерфейс оператора — `https://example.com/app/`, API — `/api/v1`.
+- Окружение API и пароль БД — `bow/api.env`, `bow/postgres.env` (600, root).
+- Операторы: в таблице `operators` один — Иванов Иван. Токены — `BOW_OPERATOR_TOKENS`
+  в `bow/api.env`, кому какой — `/root/bow-operator-tokens.txt` (600). Новый оператор:
+  строка в `operators`, токен в `api.env`, `docker compose up -d api`.
+- cron — `/etc/cron.d/bow`: `mark-overdue` в :05 каждого часа, `purge-access-log` в
+  03:40 UTC, вывод — `journalctl -t bow-cron`. `generate-slots` нет до решения OQ-27.
+- Дампы БД перед каждой выкаткой — `bow/backups/`, последние 10. Во внешнее хранилище
+  не копируются.
+- Мониторинга нет.
+
+## Выкатка модуля
+
+- Actions → Deploy → Run workflow (ADR-0054). CI заходит пользователем `deploy`: пароль
+  заблокирован, ключ в `authorized_keys` ограничен `/usr/local/bin/bow-deploy-ssh`,
+  sudo — только `/usr/local/sbin/bow-deploy`.
+- Секреты репозитория — `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, переменная — `DEPLOY_HOST`.
+- Изменения в `deploy/` переносятся на сервер руками. Откат — `deploy/README.md`.
 
 ## Выкатка заглушки
 
 - `app/` и `landing_dummy/` запечены в образ:
-  `cd /opt/base-of-wellness && docker compose up -d --build`.
+  `cd /opt/base-of-wellness && docker compose up -d --build app`.
 - `nginx/nginx.conf` смонтирован: после правки
-  `docker exec base-of-wellness-nginx-1 nginx -s reload`.
+  `docker exec base-of-wellness-nginx-1 nginx -s reload`. В блоке на 443 стоит
+  `include /etc/nginx/bow/locations.conf` — не удалять.
 
 ## Ловушки
 
 - `certbot/conf/` и архивы в `/root/base-of-wellness-backups/` содержат приватные ключи.
   Не копировать в репозиторий.
+- `bow/*.env`, `bow/backups/` и `/root/bow-operator-tokens.txt` — пароль БД, токены и
+  данные клиентов. Не копировать в репозиторий.
+- Копии конфигов до подключения модуля — `/root/base-of-wellness-backups/*.20261008T020921Z`.
+- `/root/bow-setup/` — файлы первой установки модуля, больше не нужны.
 - `/root/.cursor/rules/base-of-wellness.mdc` устарел (пишет, что HTTPS нет).
 - `/root/AGENTS.md` ссылается на несуществующий `/opt/base-of-wellness/AGENTS.md`.
 - `.dockerignore` исключает `*.md`.
