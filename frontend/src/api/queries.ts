@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api, type Schemas, unwrap } from './client';
+import { api, ApiError, type Schemas, unwrap } from './client';
 
 export interface SlotFilters {
   roomId: string | null;
@@ -10,6 +10,7 @@ export interface SlotFilters {
 export const queryKeys = {
   alerts: ['alerts'] as const,
   catalog: ['catalog'] as const,
+  catalogWithDeleted: ['catalog', 'with_deleted'] as const,
   slots: ['slots'] as const,
   slotList: (dateFrom: string, dateTo: string, filters: SlotFilters) =>
     ['slots', 'list', dateFrom, dateTo, filters.roomId, filters.specialistId] as const,
@@ -32,6 +33,181 @@ export function useCatalog() {
     queryKey: queryKeys.catalog,
     queryFn: () => unwrap(api.GET('/api/v1/catalog')),
     staleTime: 5 * 60_000,
+  });
+}
+
+/** Справочники с удалёнными записями — для подписей прошлых слотов (ADR-0053). */
+export function useCatalogWithDeleted() {
+  return useQuery({
+    queryKey: queryKeys.catalogWithDeleted,
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/catalog', { params: { query: { with_deleted: true } } })),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** После изменения справочника — оба варианта `GET /catalog` (общий префикс ключа). */
+function useInvalidateCatalog() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: queryKeys.catalog });
+}
+
+/** `StillInUse` называет запись по id — в сообщении для оператора подставляется имя. */
+async function withName<T>(request: Promise<T>, id: string, name: string): Promise<T> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ApiError && error.error === 'StillInUse') {
+      throw new ApiError(error.status, error.error, error.message.replace(id, `«${name}»`));
+    }
+    throw error;
+  }
+}
+
+interface Save<T> {
+  /** `null` — новая запись. */
+  id: string | null;
+  body: T;
+}
+
+interface Removal {
+  id: string;
+  name: string;
+}
+
+export function useSaveRoom() {
+  const invalidate = useInvalidateCatalog();
+  return useMutation({
+    mutationFn: ({ id, body }: Save<Schemas['RoomIn']>) =>
+      id === null
+        ? unwrap(api.POST('/api/v1/rooms', { body }))
+        : unwrap(api.PUT('/api/v1/rooms/{room_id}', { params: { path: { room_id: id } }, body })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteRoom() {
+  const invalidate = useInvalidateCatalog();
+  return useMutation({
+    mutationFn: ({ id, name }: Removal) =>
+      withName(
+        unwrap(api.DELETE('/api/v1/rooms/{room_id}', { params: { path: { room_id: id } } })),
+        id,
+        name,
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSaveSpecialist() {
+  const invalidate = useInvalidateCatalog();
+  return useMutation({
+    mutationFn: ({ id, body }: Save<Schemas['SpecialistIn']>) =>
+      id === null
+        ? unwrap(api.POST('/api/v1/specialists', { body }))
+        : unwrap(
+            api.PUT('/api/v1/specialists/{specialist_id}', {
+              params: { path: { specialist_id: id } },
+              body,
+            }),
+          ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteSpecialist() {
+  const invalidate = useInvalidateCatalog();
+  return useMutation({
+    mutationFn: ({ id, name }: Removal) =>
+      withName(
+        unwrap(
+          api.DELETE('/api/v1/specialists/{specialist_id}', {
+            params: { path: { specialist_id: id } },
+          }),
+        ),
+        id,
+        name,
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSaveService() {
+  const invalidate = useInvalidateCatalog();
+  return useMutation({
+    mutationFn: ({ id, body }: Save<Schemas['ServiceIn']>) =>
+      id === null
+        ? unwrap(api.POST('/api/v1/services', { body }))
+        : unwrap(
+            api.PUT('/api/v1/services/{service_id}', { params: { path: { service_id: id } }, body }),
+          ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteService() {
+  const invalidate = useInvalidateCatalog();
+  return useMutation({
+    mutationFn: ({ id, name }: Removal) =>
+      withName(
+        unwrap(
+          api.DELETE('/api/v1/services/{service_id}', { params: { path: { service_id: id } } }),
+        ),
+        id,
+        name,
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export interface SpecialistLinks {
+  specialistId: string;
+  addServices: string[];
+  removeServices: string[];
+  addRooms: string[];
+  removeRooms: string[];
+}
+
+/** Ставит и снимает связи специалиста с услугами и залами (ADR-0031, ADR-0053). Каждая
+ * связь — отдельный запрос: при частичной ошибке справочник перечитывается и показывает,
+ * что успело сохраниться. */
+export function useSetSpecialistLinks() {
+  const invalidate = useInvalidateCatalog();
+  return useMutation({
+    mutationFn: ({ specialistId, addServices, removeServices, addRooms, removeRooms }: SpecialistLinks) => {
+      const specialist = { specialist_id: specialistId };
+      return Promise.all([
+        ...addServices.map((serviceId) =>
+          unwrap(
+            api.PUT('/api/v1/specialists/{specialist_id}/services/{service_id}', {
+              params: { path: { ...specialist, service_id: serviceId } },
+            }),
+          ),
+        ),
+        ...removeServices.map((serviceId) =>
+          unwrap(
+            api.DELETE('/api/v1/specialists/{specialist_id}/services/{service_id}', {
+              params: { path: { ...specialist, service_id: serviceId } },
+            }),
+          ),
+        ),
+        ...addRooms.map((roomId) =>
+          unwrap(
+            api.PUT('/api/v1/rooms/{room_id}/specialists/{specialist_id}', {
+              params: { path: { ...specialist, room_id: roomId } },
+            }),
+          ),
+        ),
+        ...removeRooms.map((roomId) =>
+          unwrap(
+            api.DELETE('/api/v1/rooms/{room_id}/specialists/{specialist_id}', {
+              params: { path: { ...specialist, room_id: roomId } },
+            }),
+          ),
+        ),
+      ]);
+    },
+    onSettled: invalidate,
   });
 }
 

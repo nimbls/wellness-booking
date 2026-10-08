@@ -2,7 +2,7 @@ import { Badge, Button, Drawer, Group, Stack, Text } from '@mantine/core';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 
-import { useCatalog, useSlot } from '../api/queries';
+import { useCatalogWithDeleted, useSlot } from '../api/queries';
 import { BookSlotModal } from './BookSlotModal';
 import { formatTimeRange } from './dates';
 import { SlotBookings } from './SlotBookings';
@@ -19,7 +19,8 @@ interface SlotDrawerProps {
  * (`docs/status.md`). */
 export function SlotDrawer({ slotId, now, isMobile, onClose }: SlotDrawerProps) {
   const { data: slot } = useSlot(slotId);
-  const { data: catalog } = useCatalog();
+  // С удалёнными: у прошлого слота услуга могла быть удалена, а цена записи нужна.
+  const { data: catalog } = useCatalogWithDeleted();
   const labelsOf = useSlotLabels();
   const labels = slot ? labelsOf(slot) : null;
   const [booking, setBooking] = useState(false);

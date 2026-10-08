@@ -12,8 +12,8 @@ import { ApiError } from './api/client';
 import { LoginPage } from './auth/LoginPage';
 import { RequireToken } from './auth/RequireToken';
 import { CalendarPage } from './calendar/CalendarPage';
+import { CatalogPage } from './catalog/CatalogPage';
 import { AppLayout } from './layout/AppLayout';
-import { CatalogPage } from './pages/CatalogPage';
 import { Placeholder } from './pages/Placeholder';
 
 function showError(error: Error) {

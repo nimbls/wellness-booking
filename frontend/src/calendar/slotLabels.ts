@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import type { Schemas } from '../api/client';
-import { useCatalog } from '../api/queries';
+import { useCatalogWithDeleted } from '../api/queries';
 
 export interface SlotLabels {
   service: string;
@@ -9,9 +9,10 @@ export interface SlotLabels {
   room: string;
 }
 
-/** Названия услуги, специалиста и зала слота из `GET /catalog`. */
+/** Названия услуги, специалиста и зала слота из `GET /catalog`, вместе с удалёнными:
+ * прошлые слоты ссылаются и на них (ADR-0053). */
 export function useSlotLabels(): (slot: Schemas['SlotOut']) => SlotLabels {
-  const { data: catalog } = useCatalog();
+  const { data: catalog } = useCatalogWithDeleted();
   return useMemo(() => {
     const services = new Map(catalog?.services.map((s) => [s.id, s.name]));
     const specialists = new Map(catalog?.specialists.map((s) => [s.id, s.full_name]));
