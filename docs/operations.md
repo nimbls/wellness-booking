@@ -55,12 +55,21 @@ Docker Compose в `/opt/base-of-wellness`, git там нет. Лендинг-з�
 
 - Интерфейс оператора — `https://example.com/app/`, API — `/api/v1`.
 - Окружение API и пароль БД — `bow/api.env`, `bow/postgres.env` (600, root).
-- Операторы: в таблице `operators` один — Иванов Иван. Токены — `BOW_OPERATOR_TOKENS`
-  в `bow/api.env`, кому какой — `/root/bow-operator-tokens.txt` (600). Новый оператор:
-  строка в `operators`, токен в `api.env`, `docker compose up -d api`.
-- cron — `/etc/cron.d/bow`: `mark-overdue` в :05 каждого часа, `purge-access-log` в
-  03:40 UTC, вывод — `journalctl -t bow-cron`. `generate-slots` (00:20 UTC, ADR-0061) в
-  `deploy/cron/bow` есть, на сервер ещё не перенесена.
+- Операторы и токены — в БД, таблицы `operators` и `operator_tokens` (ADR-0063).
+  Команды — из `/opt/base-of-wellness`, вывод в терминал:
+  - новый оператор: `docker compose run --rm -T api python -m base_of_wellness_api
+    invite-operator` печатает ссылку на 72 часа (`--hours N`, до 168). Ссылку передать
+    сотруднику, он сам вводит ФИО и телефон и сразу входит;
+  - список: `... list-operators`; выключить и отозвать токены: `... revoke-operator <id>`,
+    действует сразу, без перезапуска API;
+  - перенос прежних токенов из `BOW_OPERATOR_TOKENS`: `... import-operator-tokens`,
+    повтор безопасен; после переноса переменную из `bow/api.env` удалить.
+- cron — `/etc/cron.d/bow` = `deploy/cron/bow` (перенесён 2026-11-08): `generate-slots`
+  в 00:20 UTC (ADR-0061), `mark-overdue` в :05 каждого часа, `purge-access-log` в
+  03:40 UTC, вывод — `journalctl -t bow-cron`.
+- Ежедневный дамп БД — `/usr/local/sbin/bow-backup` из `/etc/cron.d/bow-backup` в
+  23:50 UTC, в `bow/backups/daily/`, последние 14; вывод — `journalctl -t bow-backup`.
+  Скрипт вне репозитория, поставлен 2026-11-08.
 - Дампы БД перед каждой выкаткой — `bow/backups/`, последние 10. Во внешнее хранилище
   не копируются.
 - Мониторинга нет.
@@ -86,7 +95,8 @@ Docker Compose в `/opt/base-of-wellness`, git там нет. Лендинг-з�
 - `certbot/conf/` и архивы в `/root/base-of-wellness-backups/` содержат приватные ключи.
   Не копировать в репозиторий.
 - `bow/*.env`, `bow/backups/` и `/root/bow-operator-tokens.txt` — пароль БД, токены и
-  данные клиентов. Не копировать в репозиторий.
+  данные клиентов. Не копировать в репозиторий. Ссылка-приглашение — тоже секрет, пока
+  не принята или не истекла.
 - Копии конфигов до подключения модуля — `/root/base-of-wellness-backups/*.20261008T020921Z`.
 - `/root/bow-setup/` — файлы первой установки модуля, больше не нужны.
 - `/root/.cursor/rules/base-of-wellness.mdc` устарел (пишет, что HTTPS нет).

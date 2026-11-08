@@ -2182,6 +2182,55 @@
           }
         }
       }
+    },
+    "/api/v1/operator-invitations/acceptance": {
+      "post": {
+        "summary": "Accept Operator Invitation",
+        "description": "Регистрация по приглашению, без токена (ADR-0063): заводит оператора и выдаёт\nему токен. Код неизвестен, принят или истёк — 401, как неверный токен.",
+        "operationId": "accept_operator_invitation_api_v1_operator_invitations_acceptance_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationAcceptanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationAcceptanceOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2989,6 +3038,25 @@
         ],
         "title": "DiscountType"
       },
+      "ErrorOut": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "detail"
+        ],
+        "title": "ErrorOut",
+        "description": "`error` — имя ошибки модуля (`NotFound`, `CapacityExceeded`, …), `detail` — текст."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3357,6 +3425,68 @@
           "rejected"
         ],
         "title": "InquiryStatus"
+      },
+      "InvitationAcceptanceIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Full Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "full_name"
+        ],
+        "title": "InvitationAcceptanceIn",
+        "description": "Данные сотрудника по ссылке-приглашению (ADR-0063). Код — из адреса после `#`."
+      },
+      "InvitationAcceptanceOut": {
+        "properties": {
+          "operator_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Operator Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "operator_id",
+          "full_name",
+          "token"
+        ],
+        "title": "InvitationAcceptanceOut",
+        "description": "Токен показывается один раз: в БД хранится только его хэш."
       },
       "OperatorBriefOut": {
         "properties": {

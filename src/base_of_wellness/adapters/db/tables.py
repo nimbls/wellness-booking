@@ -396,3 +396,39 @@ class AccessLogEntryRow(Base):
         Index("ix_access_log_entries_at", "at"),
         Index("ix_access_log_entries_operator_id_at", "operator_id", "at"),
     )
+
+
+class OperatorTokenRow(Base):
+    """Токен оператора (ADR-0063): хранится только SHA-256. Отзыв — `revoked_at`, строки
+    не удаляются."""
+
+    __tablename__ = "operator_tokens"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    operator_id: Mapped[UUID] = _fk("operators")
+    token_hash: Mapped[str] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("ix_operator_tokens_operator_id", "operator_id"),)
+
+
+class OperatorInvitationRow(Base):
+    """Приглашение оператора (ADR-0063): хранится только SHA-256 кода. Принятое —
+    `accepted_at` и оператор, которого оно завело."""
+
+    __tablename__ = "operator_invitations"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    code_hash: Mapped[str] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    operator_id: Mapped[UUID | None] = _fk("operators", nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("expires_at > created_at", name="expires_after_created"),
+        CheckConstraint(
+            "(accepted_at IS NULL) = (operator_id IS NULL)", name="accepted_with_operator"
+        ),
+    )

@@ -43,8 +43,10 @@
    BOW_DATABASE_URL=postgresql+asyncpg://bow:<тот же пароль>@postgres:5432/bow
    BOW_TIMEZONE=<пояс центра>
    BOW_INQUIRY_PROCESSING_DAYS=<срок обработки заявки, ADR-0008>
-   BOW_OPERATOR_TOKENS=<токен>:<operator_id>
    ```
+
+   Токенов в `api.env` нет: операторы регистрируются по приглашению (ADR-0063,
+   `docs/operations.md`).
 
 3. `docker-compose.yml`:
 

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from types import TracebackType
 from typing import Self
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from base_of_wellness.domain import (
     OCCUPYING_STATUSES,
@@ -523,3 +523,95 @@ class MemoryAccessLog:
         purged = len(self.entries) - len(kept)
         self.entries = kept
         return purged
+
+
+@dataclass
+class MemoryOperatorToken:
+    operator_id: UUID
+    token_hash: str
+    created_at: datetime
+    revoked_at: datetime | None = None
+
+
+@dataclass
+class MemoryOperatorInvitation:
+    code_hash: str
+    created_at: datetime
+    expires_at: datetime
+    accepted_at: datetime | None = None
+    operator_id: UUID | None = None
+
+
+class MemoryOperatorAccess:
+    """Токены и приглашения операторов в памяти (ADR-0063). Операторов заводит в
+    `MemoryStore`, как их видят сценарии."""
+
+    def __init__(self, store: MemoryStore) -> None:
+        self._store = store
+        self.tokens: dict[UUID, MemoryOperatorToken] = {}
+        self.invitations: dict[UUID, MemoryOperatorInvitation] = {}
+
+    async def operator_for_token(self, token_hash: str) -> UUID | None:
+        for token in self.tokens.values():
+            if token.token_hash == token_hash and token.revoked_at is None:
+                operator = _alive(self._store.operators, token.operator_id)
+                if operator is not None and operator.is_active:
+                    return operator.id
+        return None
+
+    async def create_invitation(
+        self, *, code_hash: str, created_at: datetime, expires_at: datetime
+    ) -> None:
+        self.invitations[uuid4()] = MemoryOperatorInvitation(code_hash, created_at, expires_at)
+
+    async def accept_invitation(
+        self, *, code_hash: str, operator: Operator, token_hash: str, at: datetime
+    ) -> bool:
+        for invitation in self.invitations.values():
+            if (
+                invitation.code_hash == code_hash
+                and invitation.accepted_at is None
+                and invitation.expires_at > at
+            ):
+                self._store.operators[operator.id] = deepcopy(operator)
+                self.tokens[uuid4()] = MemoryOperatorToken(operator.id, token_hash, at)
+                invitation.accepted_at = at
+                invitation.operator_id = operator.id
+                return True
+        return False
+
+    async def add_token(self, *, operator_id: UUID, token_hash: str, at: datetime) -> bool:
+        if any(token.token_hash == token_hash for token in self.tokens.values()):
+            return False
+        self.tokens[uuid4()] = MemoryOperatorToken(operator_id, token_hash, at)
+        return True
+
+    async def list_operators(self) -> list[tuple[Operator, int]]:
+        operators = sorted(
+            _all_alive(self._store.operators),
+            key=lambda operator: (operator.full_name, operator.id),
+        )
+        return [
+            (
+                deepcopy(operator),
+                sum(
+                    1
+                    for token in self.tokens.values()
+                    if token.operator_id == operator.id and token.revoked_at is None
+                ),
+            )
+            for operator in operators
+        ]
+
+    async def revoke_operator(self, operator_id: UUID, *, at: datetime) -> int | None:
+        operator = _alive(self._store.operators, operator_id)
+        if operator is None:
+            return None
+        operator.is_active = False
+        operator.touch(at)
+        revoked = 0
+        for token in self.tokens.values():
+            if token.operator_id == operator_id and token.revoked_at is None:
+                token.revoked_at = at
+                revoked += 1
+        return revoked

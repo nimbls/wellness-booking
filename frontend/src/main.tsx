@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 
 import { ApiError } from './api/client';
+import { JoinPage } from './auth/JoinPage';
 import { LoginPage } from './auth/LoginPage';
 import { RequireToken } from './auth/RequireToken';
 import { CalendarPage } from './calendar/CalendarPage';
@@ -42,6 +43,7 @@ const queryClient = new QueryClient({
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/join', element: <JoinPage /> },
   {
     path: '/',
     element: (
