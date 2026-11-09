@@ -70,6 +70,22 @@ class ClientIn(Request):
     internal_notes: Note | None = None
 
 
+class InvitationAcceptanceIn(Request):
+    """Данные сотрудника по ссылке-приглашению (ADR-0063). Код — из адреса после `#`."""
+
+    code: Annotated[str, Field(min_length=1, max_length=100)]
+    full_name: Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
+    phone: Phone | None = None
+
+
+class InvitationAcceptanceOut(BaseModel):
+    """Токен показывается один раз: в БД хранится только его хэш."""
+
+    operator_id: UUID
+    full_name: str
+    token: str
+
+
 class ReasonIn(Request):
     reason: Note
 

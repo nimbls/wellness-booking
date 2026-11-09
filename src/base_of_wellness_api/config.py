@@ -33,7 +33,8 @@ def inquiry_processing_days(env: Mapping[str, str]) -> int:
 
 
 def operator_tokens(env: Mapping[str, str]) -> dict[str, UUID]:
-    """Токены операторов: `<токен>:<operator_id>` через запятую (ADR-0046)."""
+    """Прежние токены операторов: `<токен>:<operator_id>` через запятую (ADR-0046). Читает
+    только `import-operator-tokens` — перенос в БД; API токены берёт из БД (ADR-0063)."""
     tokens: dict[str, UUID] = {}
     for number, pair in enumerate(_required(env, "BOW_OPERATOR_TOKENS").split(","), start=1):
         token, sep, raw_id = pair.strip().partition(":")

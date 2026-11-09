@@ -163,6 +163,34 @@ ADR-0041.
 
 - Индексы: `(at)` — для очистки, `(operator_id, at)` — разбор действий оператора.
 
+### operator_tokens, operator_invitations
+
+Токены и приглашения операторов (ADR-0063). Служебные записи транспорта: без
+`updated_at` и `deleted_at`. Сами токен и код не хранятся — только SHA-256 в hex.
+
+`operator_tokens`:
+
+| Колонка | Тип | NULL |
+|---|---|---|
+| `operator_id` | uuid, FK `operators` | нет |
+| `token_hash` | text, `UNIQUE` | нет |
+| `created_at` | timestamptz | нет |
+| `revoked_at` | timestamptz | да — токен действует |
+
+- Индекс `(operator_id)` — отзыв и подсчёт токенов оператора.
+
+`operator_invitations`:
+
+| Колонка | Тип | NULL |
+|---|---|---|
+| `code_hash` | text, `UNIQUE` | нет |
+| `created_at`, `expires_at` | timestamptz | нет |
+| `accepted_at` | timestamptz | да — не принято |
+| `operator_id` | uuid, FK `operators` | да — не принято |
+
+- `CHECK (expires_at > created_at)`,
+  `CHECK ((accepted_at IS NULL) = (operator_id IS NULL))`.
+
 ## Не в БД
 
 - Итог брони, оплаченное и статус оплаты — считаются (ADR-0011, ADR-0012).

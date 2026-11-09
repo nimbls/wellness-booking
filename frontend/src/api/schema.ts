@@ -638,6 +638,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator-invitations/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Operator Invitation
+         * @description Регистрация по приглашению, без токена (ADR-0063): заводит оператора и выдаёт
+         *     ему токен. Код неизвестен, принят или истёк — 401, как неверный токен.
+         */
+        post: operations["accept_operator_invitation_api_v1_operator_invitations_acceptance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -931,6 +952,16 @@ export interface components {
          * @enum {string}
          */
         DiscountType: "amount" | "percent";
+        /**
+         * ErrorOut
+         * @description `error` — имя ошибки модуля (`NotFound`, `CapacityExceeded`, …), `detail` — текст.
+         */
+        ErrorOut: {
+            /** Error */
+            error: string;
+            /** Detail */
+            detail: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1036,6 +1067,33 @@ export interface components {
          * @enum {string}
          */
         InquiryStatus: "new" | "overdue" | "booked" | "rejected";
+        /**
+         * InvitationAcceptanceIn
+         * @description Данные сотрудника по ссылке-приглашению (ADR-0063). Код — из адреса после `#`.
+         */
+        InvitationAcceptanceIn: {
+            /** Code */
+            code: string;
+            /** Full Name */
+            full_name: string;
+            /** Phone */
+            phone?: string | null;
+        };
+        /**
+         * InvitationAcceptanceOut
+         * @description Токен показывается один раз: в БД хранится только его хэш.
+         */
+        InvitationAcceptanceOut: {
+            /**
+             * Operator Id
+             * Format: uuid
+             */
+            operator_id: string;
+            /** Full Name */
+            full_name: string;
+            /** Token */
+            token: string;
+        };
         /**
          * OperatorBriefOut
          * @description Оператор в списках: кто внёс заявку (ADR-0060).
@@ -3226,6 +3284,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_operator_invitation_api_v1_operator_invitations_acceptance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationAcceptanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationAcceptanceOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Validation Error */

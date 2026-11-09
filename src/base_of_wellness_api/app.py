@@ -1,7 +1,6 @@
 """HTTP API для операторов над сценариями `base_of_wellness.application` (ADR-0044, ADR-0046)."""
 
 import os
-import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import date, datetime, time, timedelta, tzinfo
@@ -15,9 +14,10 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from base_of_wellness import application
-from base_of_wellness.adapters.db import SqlAccessLog, SqlUnitOfWork
+from base_of_wellness.adapters.db import SqlAccessLog, SqlOperatorAccess, SqlUnitOfWork
 from base_of_wellness.application import Conflict, NotFound
 from base_of_wellness.domain import DomainError, InquiryStatus, utcnow
+from base_of_wellness.domain import Operator as OperatorEntity
 from base_of_wellness.ports import UnitOfWork
 from base_of_wellness_api import config
 from base_of_wellness_api.access_log import (
@@ -25,6 +25,7 @@ from base_of_wellness_api.access_log import (
     access_log_middleware,
     remember_operator,
 )
+from base_of_wellness_api.operator_access import OperatorAccess, digest, new_secret
 from base_of_wellness_api.schemas import (
     AlertsOut,
     BookingDetailsOut,
@@ -41,6 +42,8 @@ from base_of_wellness_api.schemas import (
     InquiryEntryOut,
     InquiryIn,
     InquiryOut,
+    InvitationAcceptanceIn,
+    InvitationAcceptanceOut,
     PaymentIn,
     PaymentOut,
     PriceIn,
@@ -81,13 +84,13 @@ class InvalidPeriod(DomainError):
 
 
 class Unauthorized(Exception):
-    """Нет токена оператора или он не из конфигурации."""
+    """Нет действующего токена оператора или приглашения (ADR-0063)."""
 
 
 def create_app(
     *,
     uow_factory: Callable[[], UnitOfWork],
-    operator_tokens: Mapping[str, UUID],
+    operator_access: OperatorAccess,
     tz: tzinfo,
     access_log: AccessLog,
     docs: bool = False,
@@ -98,18 +101,14 @@ def create_app(
     открыто только с `docs` — в работе схему API посторонним не показываем (ADR-0051)."""
     bearer = HTTPBearer(auto_error=False)
 
-    def current_operator(
+    async def current_operator(
         request: Request,
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ) -> UUID:
         if credentials is None:
             raise Unauthorized("Нужен действующий токен оператора")
-        presented = credentials.credentials.encode()
-        found: UUID | None = None
-        # Сравниваются все токены, чтобы время ответа не выдавало совпавший префикс.
-        for token, operator_id in operator_tokens.items():
-            if secrets.compare_digest(presented, token.encode()):
-                found = operator_id
+        # Ищется хэш токена (ADR-0063): сам токен в БД не хранится и не сравнивается.
+        found = await operator_access.operator_for_token(digest(credentials.credentials))
         if found is None:
             raise Unauthorized("Нужен действующий токен оператора")
         remember_operator(request, found)
@@ -477,6 +476,29 @@ def create_app(
         openapi_url="/openapi.json" if docs else None,
     )
     app.include_router(router)
+
+    @app.post(
+        f"{PREFIX}/operator-invitations/acceptance",
+        status_code=status.HTTP_201_CREATED,
+        responses={status.HTTP_401_UNAUTHORIZED: {"model": ErrorOut}},
+    )
+    async def accept_operator_invitation(
+        body: InvitationAcceptanceIn, request: Request
+    ) -> InvitationAcceptanceOut:
+        """Регистрация по приглашению, без токена (ADR-0063): заводит оператора и выдаёт
+        ему токен. Код неизвестен, принят или истёк — 401, как неверный токен."""
+        operator = OperatorEntity(full_name=body.full_name.strip(), phone=body.phone or None)
+        token = new_secret()
+        accepted = await operator_access.accept_invitation(
+            code_hash=digest(body.code), operator=operator, token_hash=digest(token), at=utcnow()
+        )
+        if not accepted:
+            raise Unauthorized("Приглашение недействительно: истекло, уже принято или неверно")
+        remember_operator(request, operator.id)
+        return InvitationAcceptanceOut(
+            operator_id=operator.id, full_name=operator.full_name, token=token
+        )
+
     app.middleware("http")(access_log_middleware(access_log))
     _add_error_handlers(app)
     return app
@@ -495,7 +517,7 @@ def create_app_from_env(env: Mapping[str, str] | None = None, *, docs: bool = Fa
 
     return create_app(
         uow_factory=lambda: SqlUnitOfWork(session_factory),
-        operator_tokens=config.operator_tokens(env),
+        operator_access=SqlOperatorAccess(session_factory),
         tz=config.timezone(env),
         access_log=SqlAccessLog(session_factory),
         docs=docs,
