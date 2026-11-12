@@ -41,7 +41,7 @@ export function SpecialistModal({ specialist, catalog, onClose }: SpecialistModa
       rooms: linkedRooms,
     },
     validate: {
-      full_name: (value) => (value.trim() ? null : 'Укажите ФИО'),
+      full_name: (value) => (value.trim() ? null : 'Укажите имя'),
       phone: (value) => (value.replace(/\D/g, '').length >= 11 ? null : 'Телефон с кодом страны'),
     },
   });
@@ -95,7 +95,7 @@ export function SpecialistModal({ specialist, catalog, onClose }: SpecialistModa
       onClose={onClose}
     >
       <TextInput
-        label="ФИО"
+        label="Имя"
         withAsterisk
         maxLength={200}
         data-autofocus
