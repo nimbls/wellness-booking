@@ -35,6 +35,8 @@ export const queryKeys = {
     ["clients", "bookings", clientId] as const,
   scheduleRules: ["schedule", "rules"] as const,
   scheduleExceptions: ["schedule", "exceptions"] as const,
+  me: ["me"] as const,
+  calls: ["calls"] as const,
   inquiries: ["inquiries"] as const,
   inquiryList: (filters: InquiryFilters) =>
     [
@@ -685,5 +687,45 @@ export function useDeleteScheduleException() {
         }),
       ),
     onSettled: invalidate,
+  });
+}
+
+/** Кто вошёл и его роль: функции владельца видны только ему (ADR-0064). */
+export function useMe() {
+  return useQuery({
+    queryKey: queryKeys.me,
+    queryFn: () => unwrap(api.GET("/api/v1/me")),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Ссылки на видеозвонки владельца (ADR-0065); статус меняется при входе тренера и по
+ * времени — обновление раз в 30 секунд. */
+export function useCalls() {
+  return useQuery({
+    queryKey: queryKeys.calls,
+    queryFn: () => unwrap(api.GET("/api/v1/calls")),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useCreateCall() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/api/v1/calls")),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.calls }),
+  });
+}
+
+export function useEndCall() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (callId: string) =>
+      unwrap(
+        api.POST("/api/v1/calls/{call_id}/end", {
+          params: { path: { call_id: callId } },
+        }),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.calls }),
   });
 }

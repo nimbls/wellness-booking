@@ -1,10 +1,20 @@
 """Конфигурация из переменных окружения. Модуль `base_of_wellness` её не читает (ADR-0046)."""
 
 from collections.abc import Mapping
+from datetime import timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 MIN_TOKEN_LENGTH = 32
+# LiveKit отклоняет секрет короче 32 символов.
+MIN_LIVEKIT_SECRET_LENGTH = 32
+
+LIVEKIT_VARIABLES = (
+    "BOW_LIVEKIT_URL",
+    "BOW_LIVEKIT_API_URL",
+    "BOW_LIVEKIT_API_KEY",
+    "BOW_LIVEKIT_API_SECRET",
+)
 
 
 class ConfigError(Exception):
@@ -53,6 +63,42 @@ def operator_tokens(env: Mapping[str, str]) -> dict[str, UUID]:
                 f"BOW_OPERATOR_TOKENS: в записи {number} operator_id не UUID"
             ) from error
     return tokens
+
+
+def livekit(env: Mapping[str, str]) -> dict[str, str] | None:
+    """Подключение к LiveKit (ADR-0065): адрес для браузера (`wss://…`), адрес API для
+    сервера, ключ и секрет. Не задано ничего — видеозвонки выключены; задано не всё —
+    ошибка, чтобы не выкатить наполовину настроенное."""
+    values = {name: env.get(name, "").strip() for name in LIVEKIT_VARIABLES}
+    if not any(values.values()):
+        return None
+    missing = [name for name, value in values.items() if not value]
+    if missing:
+        raise ConfigError(f"Видеозвонки настроены не полностью, нет: {', '.join(missing)}")
+    if not values["BOW_LIVEKIT_URL"].startswith("wss://"):
+        raise ConfigError("BOW_LIVEKIT_URL: нужен адрес wss://")
+    if len(values["BOW_LIVEKIT_API_SECRET"]) < MIN_LIVEKIT_SECRET_LENGTH:
+        raise ConfigError(f"BOW_LIVEKIT_API_SECRET: короче {MIN_LIVEKIT_SECRET_LENGTH} символов")
+    return values
+
+
+def call_link_ttl(env: Mapping[str, str]) -> timedelta:
+    """Срок ссылки на звонок, по умолчанию 24 часа (ADR-0065)."""
+    return timedelta(hours=_positive_int(env, "BOW_CALL_LINK_TTL_HOURS", default=24))
+
+
+def call_max_duration(env: Mapping[str, str]) -> timedelta:
+    """Наибольшая длительность звонка от входа тренера, по умолчанию 2 часа (ADR-0065)."""
+    return timedelta(minutes=_positive_int(env, "BOW_CALL_MAX_MINUTES", default=120))
+
+
+def _positive_int(env: Mapping[str, str], name: str, *, default: int) -> int:
+    raw = env.get(name, "").strip()
+    if not raw:
+        return default
+    if not raw.isdigit() or int(raw) < 1:
+        raise ConfigError(f"{name}: нужно целое число больше нуля")
+    return int(raw)
 
 
 def _required(env: Mapping[str, str], name: str) -> str:

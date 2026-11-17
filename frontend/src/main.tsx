@@ -15,6 +15,7 @@ import { JoinPage } from './auth/JoinPage';
 import { LoginPage } from './auth/LoginPage';
 import { RequireToken } from './auth/RequireToken';
 import { CalendarPage } from './calendar/CalendarPage';
+import { CallsPage } from './calls/CallsPage';
 import { CatalogPage } from './catalog/CatalogPage';
 import { ClientsPage } from './clients/ClientsPage';
 import { InquiriesPage } from './inquiries/InquiriesPage';
@@ -59,6 +60,7 @@ const router = createBrowserRouter([
       { path: 'inquiries', element: <InquiriesPage /> },
       { path: 'clients', element: <ClientsPage /> },
       { path: 'schedule', element: <SchedulePage /> },
+      { path: 'calls', element: <CallsPage /> },
       // Ключи — чтобы при переходе между экранами справочника не переносилась вкладка.
       {
         path: 'catalog',

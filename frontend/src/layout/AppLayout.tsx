@@ -17,7 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation } from 'react-router';
 
 import type { Schemas } from '../api/client';
-import { useAlerts } from '../api/queries';
+import { useAlerts, useMe } from '../api/queries';
 import { clearToken } from '../auth/token';
 import { NAV_ITEMS, type NavItem } from './navigation';
 
@@ -28,7 +28,9 @@ export function AppLayout() {
   const isMobile = useMediaQuery(MOBILE_QUERY) ?? false;
   const { pathname } = useLocation();
   const { data: alerts } = useAlerts();
+  const { data: me } = useMe();
   const queryClient = useQueryClient();
+  const items = NAV_ITEMS.filter((item) => !item.ownerOnly || me?.role === 'owner');
 
   function logout() {
     clearToken();
@@ -57,7 +59,7 @@ export function AppLayout() {
       </AppShell.Header>
 
       <AppShell.Navbar p="xs">
-        {NAV_ITEMS.map((item) => (
+        {items.map((item) => (
           <NavLink
             key={item.to}
             component={Link}
@@ -76,7 +78,7 @@ export function AppLayout() {
 
       <AppShell.Footer>
         <Group h="100%" grow gap={0}>
-          {NAV_ITEMS.map((item) => (
+          {items.map((item) => (
             <BottomNavItem key={item.to} item={item} alerts={alerts} active={isActive(item)} />
           ))}
         </Group>

@@ -14,7 +14,7 @@ from base_of_wellness.adapters.db.tables import (
     OperatorRow,
     OperatorTokenRow,
 )
-from base_of_wellness.domain import Operator
+from base_of_wellness.domain import Operator, OperatorRole
 
 
 class SqlOperatorAccess:
@@ -37,6 +37,29 @@ class SqlOperatorAccess:
         )
         async with self._session_factory() as session:
             return (await session.execute(query)).scalar_one_or_none()
+
+    async def get_operator(self, operator_id: UUID) -> Operator | None:
+        columns = cast(Table, OperatorRow.__table__).c
+        query = select(*columns).where(
+            OperatorRow.id == operator_id, OperatorRow.deleted_at.is_(None)
+        )
+        async with self._session_factory() as session:
+            row = (await session.execute(query)).mappings().one_or_none()
+        return (
+            None
+            if row is None
+            else Operator(**{column.name: row[column.name] for column in columns})
+        )
+
+    async def set_role(self, operator_id: UUID, role: OperatorRole, *, at: datetime) -> bool:
+        async with self._session_factory() as session, session.begin():
+            found = await session.execute(
+                update(OperatorRow)
+                .where(OperatorRow.id == operator_id, OperatorRow.deleted_at.is_(None))
+                .values(role=role, updated_at=at)
+                .returning(OperatorRow.id)
+            )
+            return found.scalar_one_or_none() is not None
 
     async def create_invitation(
         self, *, code_hash: str, created_at: datetime, expires_at: datetime

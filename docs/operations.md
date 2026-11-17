@@ -52,6 +52,7 @@ Docker Compose в `/opt/base-of-wellness`, git там нет. Лендинг-з�
 | `base-of-wellness-certbot-1` | `certbot/certbot` | `certbot renew` раз в 12 часов |
 | `base-of-wellness-api-1` | `ghcr.io/nimbls/bow-backend:<коммит>` | API операторов, сети `bow-edge` и `bow-db` |
 | `base-of-wellness-postgres-1` | `postgres:17` | БД `bow`, том `postgres-data`, только сеть `bow-db` |
+| `base-of-wellness-livekit-1` | `livekit/livekit-server:v1.13.11` | Видеозвонки (ADR-0065): сети `default` (nginx) и `bow-rtc` (API); наружу UDP 7882, TCP 7881, UDP 3478 |
 
 - Интерфейс оператора — `https://example.com/app/`, API — `/api/v1`.
 - Окружение API и пароль БД — `bow/api.env`, `bow/postgres.env` (600, root).
@@ -73,6 +74,32 @@ Docker Compose в `/opt/base-of-wellness`, git там нет. Лендинг-з�
 - Дампы БД перед каждой выкаткой — `bow/backups/`, последние 10. Во внешнее хранилище
   не копируются.
 - Мониторинга нет.
+
+## Видеозвонки
+
+LiveKit (ADR-0065), запущен 2026-11-17 — сначала сервисом корневого
+`docker-compose.yml` (копия до правки — `docker-compose.yml.bak-20261117`), при
+первой выкатке видеозвонков переносится в `bow/compose.yaml` (`deploy/README.md`).
+
+- Конфиг — `bow/livekit/livekit.yaml` (= `deploy/livekit/livekit.yaml`), ключ и секрет —
+  `bow/livekit/keys.env` (600). Те же ключ и секрет — в `bow/api.env`
+  (`BOW_LIVEKIT_API_KEY`, `BOW_LIVEKIT_API_SECRET`), там же `BOW_LIVEKIT_URL=wss://rtc.example.com`
+  и `BOW_LIVEKIT_API_URL=http://livekit:7880`. Без них API работает, видеозвонки
+  отвечают 503.
+- Сервер за NAT Selectel (`eth0` = `10.0.0.2`): внешний адрес задан в конфиге
+  (`rtc.node_ip`), а не определяется по STUN.
+- **Фаервол Selectel**: на 2026-11-17 снаружи не доходят TCP 7881 и UDP 3478 (tcpdump на
+  `eth0` не видит пакетов), хостовый iptables их пропускает. Нужно открыть в панели
+  Selectel: UDP 7882, TCP 7881, UDP 3478, позже TCP 5349.
+- Поддомен `rtc.example.com` (A → 203.0.113.10) — сигналинг через nginx
+  (`bow/nginx/bow-rtc.conf`) и TURN по TLS. Сертификат — certbot webroot, как у
+  основного домена. После продления LiveKit перечитывает сертификат TURN только при
+  перезапуске: `docker compose restart livekit`.
+- `/etc/sysctl.d/90-livekit.conf` — `net.core.rmem_max`/`wmem_max = 5000000`, буферы UDP
+  по совету LiveKit (иначе предупреждение в логе).
+- Логи — `docker compose logs livekit`. Память — ~15 МБ в простое, лимит 512 МБ.
+- Роль владельца (ADR-0064): `docker compose run --rm -T api python -m
+  base_of_wellness_api set-operator-role <id> owner`; id — из `list-operators`.
 
 ## Выкатка модуля
 

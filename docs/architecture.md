@@ -64,6 +64,7 @@ adapters/db/
   unit_of_work.py  SqlUnitOfWork(async_sessionmaker)
   access_log.py    журнал доступа операторов, своя транзакция (ADR-0051)
   operator_access.py  токены и приглашения операторов, своя транзакция (ADR-0063)
+  call_links.py    ссылки на видеозвонки, своя транзакция (ADR-0065)
   migrations/      Alembic; alembic.ini — в корне репозитория
 ```
 

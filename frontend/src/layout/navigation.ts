@@ -5,6 +5,7 @@ import {
   IconCalendarRepeat,
   IconInbox,
   IconMassage,
+  IconVideo,
   type Icon,
 } from '@tabler/icons-react';
 
@@ -18,6 +19,8 @@ export interface NavItem {
   badge?: (alerts: Schemas['AlertsOut']) => number;
   /** Красный значок: есть просроченное или требующее действия. */
   urgent?: (alerts: Schemas['AlertsOut']) => boolean;
+  /** Пункт только для владельца (ADR-0064). */
+  ownerOnly?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -39,4 +42,5 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/schedule', label: 'Расписание', icon: IconCalendarRepeat },
   { to: '/catalog', label: 'Специалисты и залы', icon: IconBooks },
   { to: '/services', label: 'Услуги', icon: IconMassage },
+  { to: '/calls', label: 'Звонки', icon: IconVideo, ownerOnly: true },
 ];

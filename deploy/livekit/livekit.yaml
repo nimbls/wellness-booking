@@ -1,0 +1,23 @@
+# LiveKit — видеозвонки владельца с клиентом (ADR-0065). На сервере —
+# bow/livekit/livekit.yaml; ключ и секрет — bow/livekit/keys.env (600):
+#   LIVEKIT_KEYS=<ключ>: <секрет>
+# те же значения — в bow/api.env (BOW_LIVEKIT_API_KEY, BOW_LIVEKIT_API_SECRET).
+port: 7880
+rtc:
+  tcp_port: 7881
+  udp_port: 7882          # один UDP-порт для всех участников вместо диапазона
+  use_external_ip: false
+  node_ip: 203.0.113.10    # сервер за NAT Selectel: внешний адрес задан явно
+turn:
+  enabled: true
+  udp_port: 3478
+  domain: rtc.example.com
+  # TURN по TLS (сети, где закрыт UDP) — после выпуска сертификата rtc.example.com:
+  # tls_port: 5349
+  # cert_file: /etc/letsencrypt/live/rtc.example.com/fullchain.pem
+  # key_file: /etc/letsencrypt/live/rtc.example.com/privkey.pem
+room:
+  empty_timeout: 300
+  departure_timeout: 20
+logging:
+  level: info

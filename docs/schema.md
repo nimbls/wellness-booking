@@ -47,7 +47,7 @@ ADR-0041.
 | Таблица | Колонки |
 |---|---|
 | `specialists` | `full_name text`, `phone text` (оба NOT NULL), `public_bio text NULL`; `CHECK` формата телефона |
-| `operators` | `full_name text NOT NULL`, `phone text NULL`, `is_active boolean NOT NULL DEFAULT true`; `CHECK` формата телефона |
+| `operators` | `full_name text NOT NULL`, `phone text NULL`, `is_active boolean NOT NULL DEFAULT true`, `role text NOT NULL DEFAULT 'operator'` (ADR-0064); `CHECK` формата телефона и `role IN ('operator', 'owner')` |
 | `rooms` | `name text NOT NULL`, `description text NULL` |
 | `services` | `name text NOT NULL`, `description text NULL`, `price_amount bigint NOT NULL`, `CHECK (price_amount >= 0)` (ADR-0027) |
 
@@ -190,6 +190,24 @@ ADR-0041.
 
 - `CHECK (expires_at > created_at)`,
   `CHECK ((accepted_at IS NULL) = (operator_id IS NULL))`.
+
+### call_links
+
+Ссылки на видеозвонки (ADR-0065). Служебная запись транспорта, как `operator_tokens`:
+без `updated_at` и `deleted_at`. Код ссылки не хранится — только SHA-256 в hex.
+
+| Колонка | Тип | NULL |
+|---|---|---|
+| `created_by_operator_id` | uuid, FK `operators` | нет |
+| `room` | text, `UNIQUE` — имя комнаты LiveKit | нет |
+| `code_hash` | text, `UNIQUE` | нет |
+| `created_at`, `expires_at` | timestamptz | нет |
+| `started_at` | timestamptz | да — владелец ещё не входил |
+| `ended_at` | timestamptz | да — не завершён |
+
+- `CHECK (expires_at > created_at)`.
+- Индексы: `(created_by_operator_id)` — список ссылок владельца; `(started_at) WHERE
+  ended_at IS NULL` — поиск звонков, у которых вышло время.
 
 ## Не в БД
 

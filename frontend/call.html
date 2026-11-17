@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Видеозвонок — База здоровья</title>
+  </head>
+  <body>
+    <main id="call">
+      <div id="remote" class="remote"></div>
+      <div id="local" class="local" hidden></div>
+      <div id="screen" class="screen">
+        <h1 id="title">Видеозвонок</h1>
+        <p id="message">Загрузка…</p>
+        <button id="action" type="button" hidden></button>
+      </div>
+      <p id="notice" class="notice" hidden></p>
+      <nav id="controls" class="controls" hidden>
+        <button id="mic" type="button" aria-pressed="true">Микрофон</button>
+        <button id="camera" type="button" aria-pressed="true">Камера</button>
+        <button id="flip" type="button" hidden>Сменить камеру</button>
+        <button id="leave" type="button" class="leave">Выйти</button>
+      </nav>
+    </main>
+    <script type="module" src="/src/call/main.ts"></script>
+  </body>
+</html>

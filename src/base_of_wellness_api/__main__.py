@@ -8,6 +8,7 @@
 - `invite-operator`, `list-operators`, `revoke-operator`, `import-operator-tokens` —
   доступ операторов (ADR-0063). По HTTP их нет: выдавать доступ может только владелец
   сервера (ADR-0053).
+- `set-operator-role` — роль оператора: `owner` открывает функции владельца (ADR-0064).
 """
 
 import argparse
@@ -31,7 +32,7 @@ from base_of_wellness.adapters.memory import (
     MemoryStore,
     MemoryUnitOfWork,
 )
-from base_of_wellness.domain import utcnow
+from base_of_wellness.domain import OperatorRole, utcnow
 from base_of_wellness_api import config
 from base_of_wellness_api.access_log import RETENTION
 from base_of_wellness_api.app import create_app, create_app_from_env
@@ -61,6 +62,8 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) ->
             asyncio.run(_list_operators(env))
         elif args.command == "revoke-operator":
             return asyncio.run(_revoke_operator(env, args.operator_id))
+        elif args.command == "set-operator-role":
+            return asyncio.run(_set_operator_role(env, args.operator_id, args.role))
         elif args.command == "import-operator-tokens":
             asyncio.run(_import_operator_tokens(env))
         else:
@@ -111,6 +114,12 @@ def _parser() -> argparse.ArgumentParser:
         "revoke-operator", help="отозвать все токены оператора и выключить его"
     )
     revoke.add_argument("operator_id", type=UUID)
+
+    role = commands.add_parser(
+        "set-operator-role", help="роль оператора: owner — владелец, operator — оператор"
+    )
+    role.add_argument("operator_id", type=UUID)
+    role.add_argument("role", type=OperatorRole, choices=list(OperatorRole))
 
     commands.add_parser(
         "import-operator-tokens", help="перенести токены из BOW_OPERATOR_TOKENS в БД"
@@ -223,7 +232,10 @@ async def _list_operators(env: Mapping[str, str]) -> None:
     for operator, active_tokens in accounts:
         state = "активен" if operator.is_active else "выключен"
         phone = operator.phone or "—"
-        print(f"{operator.id}  {operator.full_name}  {phone}  {state}, токенов: {active_tokens}")
+        print(
+            f"{operator.id}  {operator.full_name}  {phone}  {operator.role}, {state},"
+            f" токенов: {active_tokens}"
+        )
 
 
 async def _revoke_operator(env: Mapping[str, str], operator_id: UUID) -> int:
@@ -236,6 +248,19 @@ async def _revoke_operator(env: Mapping[str, str], operator_id: UUID) -> int:
         print(f"Оператора {operator_id} нет", file=sys.stderr)
         return 1
     print(f"Оператор {operator_id} выключен, отозвано токенов: {revoked}")
+    return 0
+
+
+async def _set_operator_role(env: Mapping[str, str], operator_id: UUID, role: OperatorRole) -> int:
+    access, engine = _operator_access(env)
+    try:
+        found = await access.set_role(operator_id, role, at=utcnow())
+    finally:
+        await engine.dispose()
+    if not found:
+        print(f"Оператора {operator_id} нет", file=sys.stderr)
+        return 1
+    print(f"Оператор {operator_id}: роль {role}")
     return 0
 
 

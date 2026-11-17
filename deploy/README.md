@@ -11,6 +11,7 @@
   nginx/nginx.conf          include /etc/nginx/bow/locations.conf в server на 443
   bow/
     compose.yaml            deploy/compose.yaml
+    livekit/                livekit.yaml = deploy/livekit/; keys.env — ключ LiveKit (600)
     release.env             BOW_TAG=<хэш коммита> — пишет bow-deploy
     api.env                 BOW_* для API
     postgres.env            POSTGRES_PASSWORD
@@ -90,6 +91,47 @@
    - переменная `DEPLOY_HOST` — `203.0.113.10`.
 8. Actions → Deploy → Run workflow. Затем `docker compose up -d nginx`: nginx
    пересоздаётся с новыми томами и сетью.
+
+## Видеозвонки (ADR-0065)
+
+Один раз, вместе с первой выкаткой коммита с видеозвонками. До этого LiveKit работает
+сервисом корневого `docker-compose.yml` (`docs/operations.md`).
+
+1. DNS: A `rtc` → 203.0.113.10. Фаервол Selectel: UDP 7882, TCP 7881, UDP 3478,
+   TCP 5349.
+2. `bow/livekit/`: `livekit.yaml` из `deploy/livekit/`, `keys.env` (600):
+
+   ```
+   LIVEKIT_KEYS=API<12 hex>: <случайный секрет, 48 символов>
+   ```
+
+   Уже есть в `/opt/base-of-wellness/livekit/` — перенести.
+3. `bow/compose.yaml` — из `deploy/compose.yaml` (сервис `livekit`, сеть `bow-rtc`).
+   Сервис `livekit` из корневого `docker-compose.yml` убрать. `docker compose config`
+   без ошибок.
+4. `bow/api.env`:
+
+   ```
+   BOW_LIVEKIT_URL=wss://rtc.example.com
+   BOW_LIVEKIT_API_URL=http://livekit:7880
+   BOW_LIVEKIT_API_KEY=<ключ из keys.env>
+   BOW_LIVEKIT_API_SECRET=<секрет из keys.env>
+   # по умолчанию 24 и 120
+   BOW_CALL_LINK_TTL_HOURS=24
+   BOW_CALL_MAX_MINUTES=120
+   ```
+
+5. nginx: server-блок `:80` из `bow-rtc.conf` → `nginx -s reload` → сертификат:
+   `docker compose run --rm --entrypoint certbot certbot certonly --webroot -w
+   /var/www/certbot -d rtc.example.com --key-type ecdsa`. Затем `bow-rtc.conf`
+   целиком — томом `./bow/nginx/bow-rtc.conf:/etc/nginx/conf.d/bow-rtc.conf:ro` в
+   `docker-compose.yml` — и новый `bow-locations.conf` (CSP для `wss://rtc…`).
+   Конфиги смонтированы файлами: править на месте, не `sed -i`.
+6. `docker compose up -d livekit`, выкатка API кнопкой, `docker compose up -d nginx`.
+7. Владелец: `set-operator-role <id> owner` (`docs/operations.md`).
+8. TURN по TLS: раскомментировать `tls_port`, `cert_file`, `key_file` в
+   `livekit.yaml`, смонтировать `../certbot/conf:/etc/letsencrypt:ro` в `livekit`,
+   опубликовать `5349:5349/tcp`.
 
 ## Выкатка
 

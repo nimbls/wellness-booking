@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
-from base_of_wellness.domain import Operator
+from base_of_wellness.domain import Operator, OperatorRole
 
 # Срок приглашения по умолчанию и наибольший (ADR-0063).
 INVITATION_TTL = timedelta(hours=72)
@@ -20,6 +20,14 @@ SECRET_BYTES = 32
 class OperatorAccess(Protocol):
     async def operator_for_token(self, token_hash: str) -> UUID | None:
         """Оператор действующего токена: токен не отозван, оператор активен и не удалён."""
+        ...
+
+    async def get_operator(self, operator_id: UUID) -> Operator | None:
+        """Оператор с ролью (ADR-0064); `None` — оператора нет или он удалён."""
+        ...
+
+    async def set_role(self, operator_id: UUID, role: OperatorRole, *, at: datetime) -> bool:
+        """`False` — оператора нет."""
         ...
 
     async def create_invitation(

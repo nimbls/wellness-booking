@@ -1,5 +1,6 @@
 """HTTP API для операторов над сценариями `base_of_wellness.application` (ADR-0044, ADR-0046)."""
 
+import asyncio
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -11,12 +12,18 @@ from fastapi import APIRouter, Depends, FastAPI, Query, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from base_of_wellness import application
-from base_of_wellness.adapters.db import SqlAccessLog, SqlOperatorAccess, SqlUnitOfWork
+from base_of_wellness.adapters.call_links import CallLink
+from base_of_wellness.adapters.db import (
+    SqlAccessLog,
+    SqlCallLinks,
+    SqlOperatorAccess,
+    SqlUnitOfWork,
+)
 from base_of_wellness.application import Conflict, NotFound
-from base_of_wellness.domain import DomainError, InquiryStatus, utcnow
+from base_of_wellness.domain import DomainError, InquiryStatus, OperatorRole, utcnow
 from base_of_wellness.domain import Operator as OperatorEntity
 from base_of_wellness.ports import UnitOfWork
 from base_of_wellness_api import config
@@ -25,12 +32,27 @@ from base_of_wellness_api.access_log import (
     access_log_middleware,
     remember_operator,
 )
+from base_of_wellness_api.calls import (
+    CLIENT,
+    LIST_LIMIT,
+    TRAINER,
+    Calls,
+    CallSettings,
+    LiveKitRooms,
+    end_overdue_calls,
+    new_link,
+    status_of,
+)
 from base_of_wellness_api.operator_access import OperatorAccess, digest, new_secret
 from base_of_wellness_api.schemas import (
     AlertsOut,
     BookingDetailsOut,
     BookingIn,
     BookingOut,
+    CallEntryIn,
+    CallEntryOut,
+    CallLinkCreatedOut,
+    CallLinkOut,
     CapacityIn,
     CatalogOut,
     ClientBookingOut,
@@ -44,6 +66,7 @@ from base_of_wellness_api.schemas import (
     InquiryOut,
     InvitationAcceptanceIn,
     InvitationAcceptanceOut,
+    MeOut,
     PaymentIn,
     PaymentOut,
     PriceIn,
@@ -87,12 +110,25 @@ class Unauthorized(Exception):
     """Нет действующего токена оператора или приглашения (ADR-0063)."""
 
 
+class Forbidden(Exception):
+    """Действие только для владельца (ADR-0064)."""
+
+
+class CallClosed(DomainError):
+    """Звонок завершён или ссылка истекла — войти нельзя (ADR-0065)."""
+
+
+class CallsDisabled(Exception):
+    """LiveKit не настроен — видеозвонки выключены (ADR-0065)."""
+
+
 def create_app(
     *,
     uow_factory: Callable[[], UnitOfWork],
     operator_access: OperatorAccess,
     tz: tzinfo,
     access_log: AccessLog,
+    calls: Calls | None = None,
     docs: bool = False,
     lifespan: Lifespan | None = None,
 ) -> FastAPI:
@@ -117,7 +153,77 @@ def create_app(
     Operator = Annotated[UUID, Depends(current_operator)]
     Uow = Annotated[UnitOfWork, Depends(uow_factory)]
 
+    async def current_owner(operator_id: Operator) -> UUID:
+        operator = await operator_access.get_operator(operator_id)
+        if operator is None or operator.role != OperatorRole.OWNER:
+            raise Forbidden("Только для владельца")
+        return operator_id
+
+    def enabled_calls() -> Calls:
+        if calls is None:
+            raise CallsDisabled("Видеосвязь не настроена")
+        return calls
+
+    Owner = Annotated[UUID, Depends(current_owner)]
+    EnabledCalls = Annotated[Calls, Depends(enabled_calls)]
+
+    def call_out(link: CallLink, settings: CallSettings) -> CallLinkOut:
+        now = utcnow()
+        return CallLinkOut(
+            id=link.id,
+            status=status_of(link, at=now, max_duration=settings.max_duration),
+            created_at=link.created_at,
+            expires_at=link.expires_at,
+            started_at=link.started_at,
+            ended_at=link.ended_at,
+            ends_at=link.deadline(settings.max_duration),
+        )
+
     router = APIRouter(prefix=PREFIX, dependencies=[Depends(current_operator)])
+
+    @router.get("/me")
+    async def get_me(operator_id: Operator) -> MeOut:
+        operator = await operator_access.get_operator(operator_id)
+        if operator is None:
+            raise Unauthorized("Нужен действующий токен оператора")
+        return MeOut(operator_id=operator.id, full_name=operator.full_name, role=operator.role)
+
+    @router.get("/calls")
+    async def list_calls(operator_id: Owner, enabled: EnabledCalls) -> list[CallLinkOut]:
+        """Ссылки на видеозвонки, созданные владельцем, сначала новые (ADR-0065)."""
+        links = await enabled.links.list_created_by(operator_id, limit=LIST_LIMIT)
+        return [call_out(link, enabled.settings) for link in links]
+
+    @router.post("/calls", status_code=status.HTTP_201_CREATED)
+    async def create_call(operator_id: Owner, enabled: EnabledCalls) -> CallLinkCreatedOut:
+        """Новая ссылка; код для адреса — только в этом ответе (ADR-0065)."""
+        link = new_link(operator_id=operator_id, ttl=enabled.settings.link_ttl)
+        code = new_secret()
+        await enabled.links.create(link, code_hash=digest(code))
+        return CallLinkCreatedOut(link=call_out(link, enabled.settings), code=code)
+
+    @router.post("/calls/{call_id}/entry")
+    async def enter_call_as_trainer(
+        call_id: UUID, operator_id: Owner, enabled: EnabledCalls
+    ) -> CallEntryOut:
+        """Вход владельца; первый вход начинает отсчёт времени звонка (ADR-0065)."""
+        link = await enabled.links.enter_as_creator(
+            call_id, operator_id, at=utcnow(), max_duration=enabled.settings.max_duration
+        )
+        if link is None:
+            raise NotFound("Ссылка не найдена")
+        if not link.is_open(utcnow(), enabled.settings.max_duration):
+            raise CallClosed("Звонок завершён или ссылка истекла")
+        return _entry(enabled, link, TRAINER)
+
+    @router.post("/calls/{call_id}/end")
+    async def end_call(call_id: UUID, operator_id: Owner, enabled: EnabledCalls) -> CallLinkOut:
+        """Завершает звонок: ссылка перестаёт действовать, участники отключаются."""
+        link = await enabled.links.end(call_id, operator_id, at=utcnow())
+        if link is None:
+            raise NotFound("Ссылка не найдена")
+        await enabled.rooms.close(link.room)
+        return call_out(link, enabled.settings)
 
     @router.post("/inquiries", status_code=status.HTTP_201_CREATED)
     async def create_inquiry(body: InquiryIn, uow: Uow, operator_id: Operator) -> InquiryOut:
@@ -499,6 +605,24 @@ def create_app(
             operator_id=operator.id, full_name=operator.full_name, token=token
         )
 
+    @app.post(
+        f"{PREFIX}/calls/entry",
+        responses={
+            status.HTTP_401_UNAUTHORIZED: {"model": ErrorOut},
+            status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ErrorOut},
+        },
+    )
+    async def enter_call_as_client(body: CallEntryIn) -> CallEntryOut:
+        """Вход клиента по ссылке, без токена (ADR-0065). Код неизвестен, ссылка истекла
+        или звонок завершён — 401, одинаково для всех причин, как у приглашения."""
+        enabled = enabled_calls()
+        link = await enabled.links.enter_by_code(
+            digest(body.code), at=utcnow(), max_duration=enabled.settings.max_duration
+        )
+        if link is None:
+            raise Unauthorized("Ссылка недействительна: истекла, звонок завершён или неверна")
+        return _entry(enabled, link, CLIENT)
+
     app.middleware("http")(access_log_middleware(access_log))
     _add_error_handlers(app)
     return app
@@ -509,10 +633,14 @@ def create_app_from_env(env: Mapping[str, str] | None = None, *, docs: bool = Fa
     env = os.environ if env is None else env
     engine = create_async_engine(config.database_url(env))
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    calls = _calls_from_env(env, session_factory)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        sweeper = None if calls is None else asyncio.create_task(end_overdue_calls(calls))
         yield
+        if sweeper is not None:
+            sweeper.cancel()
         await engine.dispose()
 
     return create_app(
@@ -520,8 +648,37 @@ def create_app_from_env(env: Mapping[str, str] | None = None, *, docs: bool = Fa
         operator_access=SqlOperatorAccess(session_factory),
         tz=config.timezone(env),
         access_log=SqlAccessLog(session_factory),
+        calls=calls,
         docs=docs,
         lifespan=lifespan,
+    )
+
+
+def _calls_from_env(
+    env: Mapping[str, str], session_factory: async_sessionmaker[AsyncSession]
+) -> Calls | None:
+    livekit = config.livekit(env)
+    if livekit is None:
+        return None
+    return Calls(
+        links=SqlCallLinks(session_factory),
+        rooms=LiveKitRooms(
+            url=livekit["BOW_LIVEKIT_URL"],
+            api_url=livekit["BOW_LIVEKIT_API_URL"],
+            api_key=livekit["BOW_LIVEKIT_API_KEY"],
+            api_secret=livekit["BOW_LIVEKIT_API_SECRET"],
+        ),
+        settings=CallSettings(
+            link_ttl=config.call_link_ttl(env), max_duration=config.call_max_duration(env)
+        ),
+    )
+
+
+def _entry(calls: Calls, link: CallLink, identity: str) -> CallEntryOut:
+    return CallEntryOut(
+        url=calls.rooms.url,
+        token=calls.rooms.entry_token(room=link.room, identity=identity),
+        ends_at=link.deadline(calls.settings.max_duration),
     )
 
 
@@ -562,6 +719,8 @@ def _add_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(
         Unauthorized, handler(status.HTTP_401_UNAUTHORIZED, {"WWW-Authenticate": "Bearer"})
     )
+    app.add_exception_handler(Forbidden, handler(status.HTTP_403_FORBIDDEN))
+    app.add_exception_handler(CallsDisabled, handler(status.HTTP_503_SERVICE_UNAVAILABLE))
     app.add_exception_handler(NotFound, handler(status.HTTP_404_NOT_FOUND))
     app.add_exception_handler(Conflict, handler(status.HTTP_409_CONFLICT))
     app.add_exception_handler(DomainError, handler(status.HTTP_422_UNPROCESSABLE_CONTENT))

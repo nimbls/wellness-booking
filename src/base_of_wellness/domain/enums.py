@@ -1,6 +1,13 @@
 from enum import StrEnum
 
 
+class OperatorRole(StrEnum):
+    """Права проверяет транспорт, модуль роль только хранит (ADR-0064)."""
+
+    OPERATOR = "operator"
+    OWNER = "owner"
+
+
 class InquiryStatus(StrEnum):
     NEW = "new"
     OVERDUE = "overdue"

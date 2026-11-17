@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from base_of_wellness.domain.base import Entity
+from base_of_wellness.domain.enums import OperatorRole
 from base_of_wellness.domain.errors import AssignmentNotAllowed
 from base_of_wellness.domain.phone import normalize_phone
 
@@ -22,6 +23,7 @@ class Operator(Entity):
     full_name: str
     phone: str | None = None
     is_active: bool = True
+    role: OperatorRole = OperatorRole.OPERATOR
 
     def __post_init__(self) -> None:
         if self.phone is not None:

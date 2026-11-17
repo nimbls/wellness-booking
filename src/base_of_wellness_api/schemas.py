@@ -14,12 +14,14 @@ from base_of_wellness.domain import (
     BookingStatus,
     DiscountType,
     InquiryStatus,
+    OperatorRole,
     PaymentKind,
     PaymentMethod,
     PaymentStage,
     RejectionKind,
     SlotStatus,
 )
+from base_of_wellness_api.calls import CallStatus
 
 MAX_AMOUNT = 10_000_000_000  # 100 млн ₽ в копейках
 MAX_CAPACITY = 1000
@@ -84,6 +86,48 @@ class InvitationAcceptanceOut(BaseModel):
     operator_id: UUID
     full_name: str
     token: str
+
+
+class MeOut(BaseModel):
+    """Кто вошёл: интерфейс показывает функции владельца только ему (ADR-0064)."""
+
+    operator_id: UUID
+    full_name: str
+    role: OperatorRole
+
+
+class CallLinkOut(BaseModel):
+    """Ссылка на видеозвонок (ADR-0065). Сама ссылка видна только при создании: в БД —
+    хэш кода. `ends_at` — до какого момента по ней можно войти."""
+
+    id: UUID
+    status: CallStatus
+    created_at: datetime
+    expires_at: datetime
+    started_at: datetime | None
+    ended_at: datetime | None
+    ends_at: datetime
+
+
+class CallLinkCreatedOut(BaseModel):
+    """Код для адреса `/app/call.html#<код>` — один раз."""
+
+    link: CallLinkOut
+    code: str
+
+
+class CallEntryIn(Request):
+    """Код из адреса ссылки после `#` (ADR-0065)."""
+
+    code: Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class CallEntryOut(BaseModel):
+    """Вход в комнату LiveKit: адрес сервера и JWT на 10 минут (ADR-0065)."""
+
+    url: str
+    token: str
+    ends_at: datetime
 
 
 class ReasonIn(Request):

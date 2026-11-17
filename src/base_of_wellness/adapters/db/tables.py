@@ -33,6 +33,7 @@ from base_of_wellness.domain import (
     BookingStatus,
     DiscountType,
     InquiryStatus,
+    OperatorRole,
     PaymentKind,
     PaymentMethod,
     PaymentStage,
@@ -136,8 +137,11 @@ class OperatorRow(EntityRow):
     full_name: Mapped[str] = mapped_column(Text)
     phone: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(server_default=text("true"))
+    role: Mapped[OperatorRole] = mapped_column(
+        StrEnumText(OperatorRole), server_default=OperatorRole.OPERATOR.value
+    )
 
-    __table_args__ = (_phone(),)
+    __table_args__ = (_phone(), _in("role", OperatorRole))
 
 
 class RoomRow(EntityRow):
@@ -430,5 +434,29 @@ class OperatorInvitationRow(Base):
         CheckConstraint("expires_at > created_at", name="expires_after_created"),
         CheckConstraint(
             "(accepted_at IS NULL) = (operator_id IS NULL)", name="accepted_with_operator"
+        ),
+    )
+
+
+class CallLinkRow(Base):
+    """Ссылка на видеозвонок (ADR-0065): хранится только SHA-256 кода. Служебная запись
+    транспорта, как токены операторов: без `updated_at` и мягкого удаления."""
+
+    __tablename__ = "call_links"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    created_by_operator_id: Mapped[UUID] = _fk("operators")
+    room: Mapped[str] = mapped_column(Text, unique=True)
+    code_hash: Mapped[str] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint("expires_at > created_at", name="expires_after_created"),
+        Index("ix_call_links_created_by_operator_id", "created_by_operator_id"),
+        Index(
+            "ix_call_links_started_at_open", "started_at", postgresql_where=text("ended_at IS NULL")
         ),
     )

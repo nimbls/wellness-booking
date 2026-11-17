@@ -32,6 +32,7 @@ services:
     networks:
       - bow-edge
       - bow-db
+      - bow-rtc
     depends_on:
       postgres:
         condition: service_healthy
@@ -53,6 +54,25 @@ services:
       - no-new-privileges:true
     mem_limit: 512m
 
+  # Видеозвонки (ADR-0065). Сигналинг 7880 наружу не публикуется: браузер ходит через
+  # nginx (сеть default проекта), API — по сети bow-rtc. Медиа и TURN — порты ниже,
+  # их же нужно открыть в фаерволе Selectel (docs/operations.md).
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    env_file: livekit/keys.env
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+      - "3478:3478/udp"
+    networks:
+      - default
+      - bow-rtc
+    mem_limit: 512m
+
 networks:
   # nginx и API.
   bow-edge:
@@ -61,6 +81,9 @@ networks:
         - subnet: 172.31.250.0/28
   # API и PostgreSQL, без выхода наружу.
   bow-db:
+    internal: true
+  # API и LiveKit: выдача JWT не нужна, только удаление комнаты при завершении звонка.
+  bow-rtc:
     internal: true
 
 volumes:

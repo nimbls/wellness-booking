@@ -5,6 +5,171 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/me": {
+      "get": {
+        "summary": "Get Me",
+        "operationId": "get_me_api_v1_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calls": {
+      "get": {
+        "summary": "List Calls",
+        "description": "Ссылки на видеозвонки, созданные владельцем, сначала новые (ADR-0065).",
+        "operationId": "list_calls_api_v1_calls_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CallLinkOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Calls Api V1 Calls Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Create Call",
+        "description": "Новая ссылка; код для адреса — только в этом ответе (ADR-0065).",
+        "operationId": "create_call_api_v1_calls_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallLinkCreatedOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calls/{call_id}/entry": {
+      "post": {
+        "summary": "Enter Call As Trainer",
+        "description": "Вход владельца; первый вход начинает отсчёт времени звонка (ADR-0065).",
+        "operationId": "enter_call_as_trainer_api_v1_calls__call_id__entry_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallEntryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calls/{call_id}/end": {
+      "post": {
+        "summary": "End Call",
+        "description": "Завершает звонок: ссылка перестаёт действовать, участники отключаются.",
+        "operationId": "end_call_api_v1_calls__call_id__end_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inquiries": {
       "post": {
         "summary": "Create Inquiry",
@@ -2231,6 +2396,65 @@
           }
         }
       }
+    },
+    "/api/v1/calls/entry": {
+      "post": {
+        "summary": "Enter Call As Client",
+        "description": "Вход клиента по ссылке, без токена (ADR-0065). Код неизвестен, ссылка истекла\nили звонок завершён — 401, одинаково для всех причин, как у приглашения.",
+        "operationId": "enter_call_as_client_api_v1_calls_entry_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallEntryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallEntryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2588,6 +2812,139 @@
           "no_show"
         ],
         "title": "BookingStatus"
+      },
+      "CallEntryIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "CallEntryIn",
+        "description": "Код из адреса ссылки после `#` (ADR-0065)."
+      },
+      "CallEntryOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "token",
+          "ends_at"
+        ],
+        "title": "CallEntryOut",
+        "description": "Вход в комнату LiveKit: адрес сервера и JWT на 10 минут (ADR-0065)."
+      },
+      "CallLinkCreatedOut": {
+        "properties": {
+          "link": {
+            "$ref": "#/components/schemas/CallLinkOut"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "link",
+          "code"
+        ],
+        "title": "CallLinkCreatedOut",
+        "description": "Код для адреса `/app/call.html#<код>` — один раз."
+      },
+      "CallLinkOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CallStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "expires_at",
+          "started_at",
+          "ended_at",
+          "ends_at"
+        ],
+        "title": "CallLinkOut",
+        "description": "Ссылка на видеозвонок (ADR-0065). Сама ссылка видна только при создании: в БД —\nхэш кода. `ends_at` — до какого момента по ней можно войти."
+      },
+      "CallStatus": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "started",
+          "ended",
+          "expired"
+        ],
+        "title": "CallStatus"
       },
       "CapacityIn": {
         "properties": {
@@ -3488,6 +3845,30 @@
         "title": "InvitationAcceptanceOut",
         "description": "Токен показывается один раз: в БД хранится только его хэш."
       },
+      "MeOut": {
+        "properties": {
+          "operator_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Operator Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/OperatorRole"
+          }
+        },
+        "type": "object",
+        "required": [
+          "operator_id",
+          "full_name",
+          "role"
+        ],
+        "title": "MeOut",
+        "description": "Кто вошёл: интерфейс показывает функции владельца только ему (ADR-0064)."
+      },
       "OperatorBriefOut": {
         "properties": {
           "id": {
@@ -3507,6 +3888,15 @@
         ],
         "title": "OperatorBriefOut",
         "description": "Оператор в списках: кто внёс заявку (ADR-0060)."
+      },
+      "OperatorRole": {
+        "type": "string",
+        "enum": [
+          "operator",
+          "owner"
+        ],
+        "title": "OperatorRole",
+        "description": "Права проверяет транспорт, модуль роль только хранит (ADR-0064)."
       },
       "PaymentIn": {
         "properties": {

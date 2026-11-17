@@ -4,6 +4,87 @@
  */
 
 export interface paths {
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Me */
+        get: operations["get_me_api_v1_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Calls
+         * @description Ссылки на видеозвонки, созданные владельцем, сначала новые (ADR-0065).
+         */
+        get: operations["list_calls_api_v1_calls_get"];
+        put?: never;
+        /**
+         * Create Call
+         * @description Новая ссылка; код для адреса — только в этом ответе (ADR-0065).
+         */
+        post: operations["create_call_api_v1_calls_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calls/{call_id}/entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Call As Trainer
+         * @description Вход владельца; первый вход начинает отсчёт времени звонка (ADR-0065).
+         */
+        post: operations["enter_call_as_trainer_api_v1_calls__call_id__entry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calls/{call_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Call
+         * @description Завершает звонок: ссылка перестаёт действовать, участники отключаются.
+         */
+        post: operations["end_call_api_v1_calls__call_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inquiries": {
         parameters: {
             query?: never;
@@ -659,6 +740,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calls/entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Call As Client
+         * @description Вход клиента по ссылке, без токена (ADR-0065). Код неизвестен, ссылка истекла
+         *     или звонок завершён — 401, одинаково для всех причин, как у приглашения.
+         */
+        post: operations["enter_call_as_client_api_v1_calls_entry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -795,6 +897,75 @@ export interface components {
          * @enum {string}
          */
         BookingStatus: "active" | "needs_attention" | "cancelled_by_client" | "completed" | "no_show";
+        /**
+         * CallEntryIn
+         * @description Код из адреса ссылки после `#` (ADR-0065).
+         */
+        CallEntryIn: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * CallEntryOut
+         * @description Вход в комнату LiveKit: адрес сервера и JWT на 10 минут (ADR-0065).
+         */
+        CallEntryOut: {
+            /** Url */
+            url: string;
+            /** Token */
+            token: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+        };
+        /**
+         * CallLinkCreatedOut
+         * @description Код для адреса `/app/call.html#<код>` — один раз.
+         */
+        CallLinkCreatedOut: {
+            link: components["schemas"]["CallLinkOut"];
+            /** Code */
+            code: string;
+        };
+        /**
+         * CallLinkOut
+         * @description Ссылка на видеозвонок (ADR-0065). Сама ссылка видна только при создании: в БД —
+         *     хэш кода. `ends_at` — до какого момента по ней можно войти.
+         */
+        CallLinkOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            status: components["schemas"]["CallStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+        };
+        /**
+         * CallStatus
+         * @enum {string}
+         */
+        CallStatus: "waiting" | "started" | "ended" | "expired";
         /** CapacityIn */
         CapacityIn: {
             /** Capacity */
@@ -1095,6 +1266,20 @@ export interface components {
             token: string;
         };
         /**
+         * MeOut
+         * @description Кто вошёл: интерфейс показывает функции владельца только ему (ADR-0064).
+         */
+        MeOut: {
+            /**
+             * Operator Id
+             * Format: uuid
+             */
+            operator_id: string;
+            /** Full Name */
+            full_name: string;
+            role: components["schemas"]["OperatorRole"];
+        };
+        /**
          * OperatorBriefOut
          * @description Оператор в списках: кто внёс заявку (ADR-0060).
          */
@@ -1107,6 +1292,12 @@ export interface components {
             /** Full Name */
             full_name: string;
         };
+        /**
+         * OperatorRole
+         * @description Права проверяет транспорт, модуль роль только хранит (ADR-0064).
+         * @enum {string}
+         */
+        OperatorRole: "operator" | "owner";
         /** PaymentIn */
         PaymentIn: {
             stage: components["schemas"]["PaymentStage"];
@@ -1871,6 +2062,128 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_me_api_v1_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    list_calls_api_v1_calls_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallLinkOut"][];
+                };
+            };
+        };
+    };
+    create_call_api_v1_calls_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallLinkCreatedOut"];
+                };
+            };
+        };
+    };
+    enter_call_as_trainer_api_v1_calls__call_id__entry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallEntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_call_api_v1_calls__call_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_inquiries_api_v1_inquiries_get: {
         parameters: {
             query?: {
@@ -3335,6 +3648,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_call_as_client_api_v1_calls_entry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallEntryOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

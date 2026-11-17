@@ -1,11 +1,12 @@
 from collections.abc import Collection
 from copy import deepcopy
-from dataclasses import dataclass, field
-from datetime import date, datetime
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timedelta
 from types import TracebackType
 from typing import Self
 from uuid import UUID, uuid4
 
+from base_of_wellness.adapters.call_links import CallLink
 from base_of_wellness.domain import (
     OCCUPYING_STATUSES,
     Booking,
@@ -15,6 +16,7 @@ from base_of_wellness.domain import (
     Inquiry,
     InquiryStatus,
     Operator,
+    OperatorRole,
     Payment,
     Rejection,
     Room,
@@ -559,6 +561,18 @@ class MemoryOperatorAccess:
                     return operator.id
         return None
 
+    async def get_operator(self, operator_id: UUID) -> Operator | None:
+        operator = _alive(self._store.operators, operator_id)
+        return None if operator is None else deepcopy(operator)
+
+    async def set_role(self, operator_id: UUID, role: OperatorRole, *, at: datetime) -> bool:
+        operator = _alive(self._store.operators, operator_id)
+        if operator is None:
+            return False
+        operator.role = role
+        operator.touch(at)
+        return True
+
     async def create_invitation(
         self, *, code_hash: str, created_at: datetime, expires_at: datetime
     ) -> None:
@@ -615,3 +629,61 @@ class MemoryOperatorAccess:
                 token.revoked_at = at
                 revoked += 1
         return revoked
+
+
+class MemoryCallLinks:
+    """Ссылки на видеозвонки в памяти (ADR-0065)."""
+
+    def __init__(self) -> None:
+        self.links: dict[UUID, tuple[CallLink, str]] = {}
+
+    async def create(self, link: CallLink, *, code_hash: str) -> None:
+        self.links[link.id] = (link, code_hash)
+
+    async def list_created_by(self, operator_id: UUID, *, limit: int) -> list[CallLink]:
+        own = [
+            link for link, _ in self.links.values() if link.created_by_operator_id == operator_id
+        ]
+        return sorted(own, key=lambda link: (-link.created_at.timestamp(), link.id))[:limit]
+
+    async def enter_by_code(
+        self, code_hash: str, *, at: datetime, max_duration: timedelta
+    ) -> CallLink | None:
+        for link, stored_hash in self.links.values():
+            if stored_hash == code_hash and link.is_open(at, max_duration):
+                return link
+        return None
+
+    async def enter_as_creator(
+        self, link_id: UUID, operator_id: UUID, *, at: datetime, max_duration: timedelta
+    ) -> CallLink | None:
+        link = self._own(link_id, operator_id)
+        if link is None or not link.is_open(at, max_duration) or link.started_at is not None:
+            return link
+        return self._save(replace(link, started_at=at))
+
+    async def end(self, link_id: UUID, operator_id: UUID, *, at: datetime) -> CallLink | None:
+        link = self._own(link_id, operator_id)
+        if link is None or link.ended_at is not None:
+            return link
+        return self._save(replace(link, ended_at=at))
+
+    async def end_overdue(self, *, at: datetime, max_duration: timedelta) -> list[CallLink]:
+        overdue = [
+            link
+            for link, _ in self.links.values()
+            if link.ended_at is None
+            and link.started_at is not None
+            and link.started_at <= at - max_duration
+        ]
+        return [self._save(replace(link, ended_at=at)) for link in overdue]
+
+    def _own(self, link_id: UUID, operator_id: UUID) -> CallLink | None:
+        found = self.links.get(link_id)
+        if found is None or found[0].created_by_operator_id != operator_id:
+            return None
+        return found[0]
+
+    def _save(self, link: CallLink) -> CallLink:
+        self.links[link.id] = (link, self.links[link.id][1])
+        return link
