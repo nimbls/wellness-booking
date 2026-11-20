@@ -160,7 +160,10 @@ async function join() {
 
 function attachRemote(track: RemoteTrack) {
   if (track.kind === Track.Kind.Video) {
-    remote.replaceChildren(track.attach());
+    // Заменяем только видео: <audio>, вынутый из документа, браузер ставит на паузу,
+    // а микрофон собеседника обычно приходит раньше камеры.
+    remote.querySelectorAll('video').forEach((el) => el.remove());
+    remote.appendChild(track.attach());
   } else if (track.kind === Track.Kind.Audio) {
     remote.appendChild(track.attach());
   }
