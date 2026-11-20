@@ -86,6 +86,9 @@ LiveKit (ADR-0065), запущен 2026-11-17 — сначала сервисо�
   (`BOW_LIVEKIT_API_KEY`, `BOW_LIVEKIT_API_SECRET`), там же `BOW_LIVEKIT_URL=wss://rtc.example.com`
   и `BOW_LIVEKIT_API_URL=http://livekit:7880`. Без них API работает, видеозвонки
   отвечают 503.
+- `bow-deploy` конфиг LiveKit не копирует: после правки `deploy/livekit/livekit.yaml`
+  скопировать его в `bow/livekit/` (копия `.bak-ГГГГММДД`) и
+  `docker compose restart livekit` — идущие звонки переподключатся.
 - Сервер за NAT Selectel (`eth0` = `10.0.0.2`): внешний адрес задан в конфиге
   (`rtc.node_ip`), а не определяется по STUN.
 - **Фаервол Selectel**: на 2026-11-17 снаружи не доходят TCP 7881 и UDP 3478 (tcpdump на

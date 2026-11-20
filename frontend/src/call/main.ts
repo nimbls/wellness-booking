@@ -8,13 +8,18 @@ import './call.css';
 
 import createClient from 'openapi-fetch';
 import {
+  AudioPresets,
+  ConnectionQuality,
   DisconnectReason,
   isBrowserSupported,
   LocalVideoTrack,
   Room,
   RoomEvent,
   Track,
+  VideoPreset,
+  VideoPresets,
   type RemoteTrack,
+  type RoomOptions,
 } from 'livekit-client';
 
 import type { components, paths } from '../api/schema';
@@ -32,6 +37,7 @@ const title = $('title');
 const message = $('message');
 const action = $<HTMLButtonElement>('action');
 const notice = $('notice');
+const quality = $('quality');
 const remote = $('remote');
 const local = $('local');
 const controls = $('controls');
@@ -54,6 +60,26 @@ const mode = readMode();
 const peerName = mode?.kind === 'trainer' ? 'клиента' : 'тренера';
 let room: Room | null = null;
 let facingMode: 'user' | 'environment' = 'user';
+
+// Слабый канал (ADR-0066). Пропускную способность меряет сам WebRTC (оценка по задержке
+// пакетов, GCC) и при росте очереди сразу снижает битрейт видео — так картинка не
+// отстаёт. Звук — речь 24 кбит/с с избыточностью (RED) и высоким приоритетом, его
+// битрейт не снижается. Видео — три слоя simulcast: сервер шлёт каждому слой, который
+// влезает в его канал, а если не влезает и нижний — ставит видео на паузу, звук идёт.
+const roomOptions: RoomOptions = {
+  adaptiveStream: true,
+  dynacast: true,
+  publishDefaults: {
+    audioPreset: { ...AudioPresets.speech, priority: 'high' },
+    red: true,
+    dtx: true,
+    videoEncoding: VideoPresets.h720.encoding,
+    // Нижний слой — для мобильного интернета: 180p, 15 кадров, 120 кбит/с.
+    videoSimulcastLayers: [new VideoPreset(320, 180, 120_000, 15), VideoPresets.h360],
+    // Упражнения — движение: при нехватке канала теряем чёткость, а не плавность.
+    degradationPreference: 'maintain-framerate',
+  },
+};
 
 function show(heading: string, text: string, button?: { label: string; onClick: () => void }) {
   screen.hidden = false;
@@ -124,12 +150,14 @@ async function join() {
     return;
   }
 
-  room = new Room({ adaptiveStream: true, dynacast: true });
+  room = new Room(roomOptions);
   room
     .on(RoomEvent.TrackSubscribed, attachRemote)
     .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => track.detach().forEach((el) => el.remove()))
     .on(RoomEvent.ParticipantConnected, updateWaiting)
     .on(RoomEvent.ParticipantDisconnected, updateWaiting)
+    .on(RoomEvent.ConnectionQualityChanged, updateQuality)
+    .on(RoomEvent.TrackStreamStateChanged, updateQuality)
     .on(RoomEvent.Reconnecting, () => flash('Связь прервалась, переподключаемся…'))
     .on(RoomEvent.Reconnected, () => flash(null))
     .on(RoomEvent.AudioPlaybackStatusChanged, updateWaiting)
@@ -171,6 +199,7 @@ function attachRemote(track: RemoteTrack) {
 }
 
 function updateWaiting() {
+  updateQuality();
   if (!room) {
     return;
   }
@@ -186,6 +215,25 @@ function updateWaiting() {
   } else {
     overlay(null);
   }
+}
+
+const isWeak = (value: ConnectionQuality) =>
+  value === ConnectionQuality.Poor || value === ConnectionQuality.Lost;
+
+/** Подпись о слабой связи: чья она и что с видео. */
+function updateQuality() {
+  const peer = room?.remoteParticipants.values().next().value;
+  const video = peer?.getTrackPublication(Track.Source.Camera)?.track;
+  let text: string | null = null;
+  if (video?.streamState === Track.StreamState.Paused) {
+    text = `Слабая связь: видео ${peerName} на паузе, звук идёт`;
+  } else if (room && isWeak(room.localParticipant.connectionQuality)) {
+    text = 'Слабый интернет у вас — качество видео снижено';
+  } else if (peer && isWeak(peer.connectionQuality)) {
+    text = `Слабый интернет у ${peerName} — качество видео снижено`;
+  }
+  quality.hidden = text === null;
+  quality.textContent = text ?? '';
 }
 
 function showLocalVideo() {
@@ -249,6 +297,7 @@ function onDisconnected(reason?: DisconnectReason) {
   remote.replaceChildren();
   local.replaceChildren();
   flash(null);
+  updateQuality();
   if (reason === DisconnectReason.ROOM_DELETED) {
     show('Звонок завершён', 'Тренер завершил звонок. До свидания!');
   } else if (reason === DisconnectReason.DUPLICATE_IDENTITY) {

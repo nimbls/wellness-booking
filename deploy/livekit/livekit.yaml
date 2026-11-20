@@ -8,6 +8,11 @@ rtc:
   udp_port: 7882          # один UDP-порт для всех участников вместо диапазона
   use_external_ip: false
   node_ip: 203.0.113.10    # сервер за NAT Selectel: внешний адрес задан явно
+  # Слабый канал (ADR-0066): сервер шлёт каждому слой видео, который влезает в его
+  # канал; не влезает и нижний — видео на паузу, звук идёт дальше.
+  congestion_control:
+    enabled: true
+    allow_pause: true
 turn:
   enabled: true
   udp_port: 3478
