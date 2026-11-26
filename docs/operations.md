@@ -77,9 +77,10 @@ Docker Compose в `/opt/base-of-wellness`, git там нет. Лендинг-з�
 
 ## Видеозвонки
 
-LiveKit (ADR-0065), запущен 2026-11-17 — сначала сервисом корневого
-`docker-compose.yml` (копия до правки — `docker-compose.yml.bak-20261117`), при
-первой выкатке видеозвонков переносится в `bow/compose.yaml` (`deploy/README.md`).
+LiveKit (ADR-0065), запущен 2026-11-17, сервис `bow/compose.yaml`. Включено
+2026-11-17: сертификат `rtc`, nginx `bow/nginx/bow-rtc.conf`, `BOW_LIVEKIT_*` в
+`bow/api.env`, TURN по TLS на 5349. Копии до включения — `*.bak-20261117` рядом с
+файлами, корневой `docker-compose.yml` с LiveKit — `docker-compose.yml.with-livekit-20261117`.
 
 - Конфиг — `bow/livekit/livekit.yaml` (= `deploy/livekit/livekit.yaml`), ключ и секрет —
   `bow/livekit/keys.env` (600). Те же ключ и секрет — в `bow/api.env`
@@ -91,13 +92,14 @@ LiveKit (ADR-0065), запущен 2026-11-17 — сначала сервисо�
   `docker compose restart livekit` — идущие звонки переподключатся.
 - Сервер за NAT Selectel (`eth0` = `10.0.0.2`): внешний адрес задан в конфиге
   (`rtc.node_ip`), а не определяется по STUN.
-- **Фаервол Selectel**: на 2026-11-17 снаружи не доходят TCP 7881 и UDP 3478 (tcpdump на
-  `eth0` не видит пакетов), хостовый iptables их пропускает. Нужно открыть в панели
-  Selectel: UDP 7882, TCP 7881, UDP 3478, позже TCP 5349.
+- **Группа безопасности Selectel** `bow-security` (панель → Облачная платформа → Группы
+  безопасности) пропускает только перечисленные порты: TCP 22, 80, 443, 7881, 5349,
+  UDP 7882, 3478 (открыты 2026-11-17). Новый порт без правила там не дойдёт до сервера.
 - Поддомен `rtc.example.com` (A → 203.0.113.10) — сигналинг через nginx
   (`bow/nginx/bow-rtc.conf`) и TURN по TLS. Сертификат — certbot webroot, как у
-  основного домена. После продления LiveKit перечитывает сертификат TURN только при
-  перезапуске: `docker compose restart livekit`.
+  основного домена. LiveKit читает сертификат TURN только при запуске: cron
+  (`deploy/cron/bow`) перезапускает его в 01:30 UTC, если сертификат продлён за сутки.
+  В контейнер смонтированы только `live/` и `archive/` домена `rtc`.
 - `/etc/sysctl.d/90-livekit.conf` — `net.core.rmem_max`/`wmem_max = 5000000`, буферы UDP
   по совету LiveKit (иначе предупреждение в логе).
 - Логи — `docker compose logs livekit`. Память — ~15 МБ в простое, лимит 512 МБ.

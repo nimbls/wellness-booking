@@ -129,9 +129,8 @@
    Конфиги смонтированы файлами: править на месте, не `sed -i`.
 6. `docker compose up -d livekit`, выкатка API кнопкой, `docker compose up -d nginx`.
 7. Владелец: `set-operator-role <id> owner` (`docs/operations.md`).
-8. TURN по TLS: раскомментировать `tls_port`, `cert_file`, `key_file` в
-   `livekit.yaml`, смонтировать `../certbot/conf:/etc/letsencrypt:ro` в `livekit`,
-   опубликовать `5349:5349/tcp`.
+8. TURN по TLS уже в `deploy/livekit/livekit.yaml` и `deploy/compose.yaml`: до
+   выпуска сертификата `rtc` LiveKit с ними не запустится — сначала п. 5.
 
 ## Выкатка
 

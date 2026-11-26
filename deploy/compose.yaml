@@ -64,10 +64,14 @@ services:
     env_file: livekit/keys.env
     volumes:
       - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+      # Только сертификат rtc для TURN по TLS: остальные ключи certbot не монтируются.
+      - ../certbot/conf/live/rtc.example.com:/etc/letsencrypt/live/rtc.example.com:ro
+      - ../certbot/conf/archive/rtc.example.com:/etc/letsencrypt/archive/rtc.example.com:ro
     ports:
       - "7881:7881/tcp"
       - "7882:7882/udp"
       - "3478:3478/udp"
+      - "5349:5349/tcp"
     networks:
       - default
       - bow-rtc
