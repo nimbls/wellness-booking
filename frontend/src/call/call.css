@@ -27,6 +27,78 @@ body {
   background: #000;
 }
 
+/* Групповой звонок у тренера (ADR-0067): сетка клиентов, нажатие — на весь экран. */
+.remote.grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 4px;
+  padding: 4px 4px calc(76px + env(safe-area-inset-bottom));
+}
+
+.tile {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #222;
+  cursor: pointer;
+}
+
+.remote.grid .tile video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.tile .bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 75%));
+}
+
+.tile .label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile button {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  background: rgb(255 255 255 / 18%);
+}
+
+.tile button[aria-pressed='false'],
+.tile button.leave {
+  background: #c0392b;
+}
+
+#name {
+  width: min(100%, 20rem);
+  padding: 12px 16px;
+  border: 1px solid #555;
+  border-radius: 999px;
+  background: #222;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
 .local {
   position: absolute;
   right: 12px;

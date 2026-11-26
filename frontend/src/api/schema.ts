@@ -36,7 +36,8 @@ export interface paths {
         put?: never;
         /**
          * Create Call
-         * @description Новая ссылка; код для адреса — только в этом ответе (ADR-0065).
+         * @description Новая ссылка; код для адреса — только в этом ответе (ADR-0065). Без тела —
+         *     индивидуальный звонок.
          */
         post: operations["create_call_api_v1_calls_post"];
         delete?: never;
@@ -60,6 +61,27 @@ export interface paths {
          */
         post: operations["enter_call_as_trainer_api_v1_calls__call_id__entry_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calls/{call_id}/participants/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Call Participant
+         * @description Отключает клиента группового звонка (ADR-0067). Войти снова по ссылке он
+         *     может: чтобы не пустить совсем, звонок завершают и создают новую ссылку.
+         */
+        delete: operations["remove_call_participant_api_v1_calls__call_id__participants__identity__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -899,11 +921,16 @@ export interface components {
         BookingStatus: "active" | "needs_attention" | "cancelled_by_client" | "completed" | "no_show";
         /**
          * CallEntryIn
-         * @description Код из адреса ссылки после `#` (ADR-0065).
+         * @description Код из адреса ссылки после `#` (ADR-0065). В групповой звонок — ещё имя, которое
+         *     увидит тренер, и ключ устройства из браузера клиента (ADR-0067).
          */
         CallEntryIn: {
             /** Code */
             code: string;
+            /** Device */
+            device?: string | null;
+            /** Name */
+            name?: string | null;
         };
         /**
          * CallEntryOut
@@ -914,12 +941,18 @@ export interface components {
             url: string;
             /** Token */
             token: string;
+            kind: components["schemas"]["CallKind"];
             /**
              * Ends At
              * Format: date-time
              */
             ends_at: string;
         };
+        /**
+         * CallKind
+         * @enum {string}
+         */
+        CallKind: "individual" | "group";
         /**
          * CallLinkCreatedOut
          * @description Код для адреса `/app/call.html#<код>` — один раз.
@@ -928,6 +961,14 @@ export interface components {
             link: components["schemas"]["CallLinkOut"];
             /** Code */
             code: string;
+        };
+        /**
+         * CallLinkIn
+         * @description Вид звонка: индивидуальный (ADR-0065) или групповой (ADR-0067).
+         */
+        CallLinkIn: {
+            /** @default individual */
+            kind: components["schemas"]["CallKind"];
         };
         /**
          * CallLinkOut
@@ -940,6 +981,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            kind: components["schemas"]["CallKind"];
             status: components["schemas"]["CallStatus"];
             /**
              * Created At
@@ -2109,7 +2151,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CallLinkIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -2118,6 +2164,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CallLinkCreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2141,6 +2196,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CallEntryOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_call_participant_api_v1_calls__call_id__participants__identity__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -3676,6 +3761,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

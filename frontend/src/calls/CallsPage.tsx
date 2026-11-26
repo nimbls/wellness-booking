@@ -8,6 +8,7 @@ import {
   Loader,
   Modal,
   Paper,
+  SegmentedControl,
   Stack,
   Text,
   Title,
@@ -22,6 +23,12 @@ import '../calendar/dates';
 
 type CallLink = Schemas['CallLinkOut'];
 type CallStatus = CallLink['status'];
+type CallKind = CallLink['kind'];
+
+const KINDS: { value: CallKind; label: string }[] = [
+  { value: 'individual', label: 'Индивидуальный' },
+  { value: 'group', label: 'Групповой' },
+];
 
 const STATUS: Record<CallStatus, { label: string; color: string }> = {
   waiting: { label: 'Ждёт тренера', color: 'blue' },
@@ -43,11 +50,13 @@ function formatTime(value: string): string {
   return dayjs(value).format('D MMMM, HH:mm');
 }
 
-/** Видеозвонки с клиентами: ссылка, вход, завершение. Только владелец (ADR-0064, ADR-0065). */
+/** Видеозвонки с клиентами: ссылка, вход, завершение. Только владелец (ADR-0064, ADR-0065).
+ * Групповой звонок — одна ссылка на всех, клиенты видят только тренера (ADR-0067). */
 export function CallsPage() {
   const { data: me } = useMe();
   const { data: calls, isPending } = useCalls();
   const createCall = useCreateCall();
+  const [kind, setKind] = useState<CallKind>('individual');
   const [created, setCreated] = useState<Schemas['CallLinkCreatedOut'] | null>(null);
   const [ending, setEnding] = useState<CallLink | null>(null);
 
@@ -59,17 +68,25 @@ export function CallsPage() {
     <Stack maw={720}>
       <Group justify="space-between">
         <Title order={3}>Звонки</Title>
-        <Button
-          leftSection={<IconLink size={18} />}
-          loading={createCall.isPending}
-          onClick={() => createCall.mutate(undefined, { onSuccess: setCreated })}
-        >
-          Новая ссылка
-        </Button>
+        <Group gap="xs">
+          <SegmentedControl
+            data={KINDS}
+            value={kind}
+            onChange={(value) => setKind(value as CallKind)}
+          />
+          <Button
+            leftSection={<IconLink size={18} />}
+            loading={createCall.isPending}
+            onClick={() => createCall.mutate(kind, { onSuccess: setCreated })}
+          >
+            Новая ссылка
+          </Button>
+        </Group>
       </Group>
       <Text size="sm" c="dimmed">
         Ссылку отправьте клиенту по SMS или в мессенджере. Клиент откроет её в браузере
-        телефона или компьютера, без регистрации.
+        телефона или компьютера, без регистрации. Групповой звонок — одна ссылка на всех:
+        клиенты вводят имя, видят и слышат только вас, вы видите и слышите всех.
       </Text>
 
       {isPending && <Loader />}
@@ -99,6 +116,11 @@ function CallRow({ call, onEnd }: { call: CallLink; onEnd: () => void }) {
             <Badge color={status.color} variant="light">
               {status.label}
             </Badge>
+            {call.kind === 'group' && (
+              <Badge color="violet" variant="light">
+                Групповой
+              </Badge>
+            )}
           </Group>
           <Text size="sm" c="dimmed">
             {isActive(call)
@@ -146,7 +168,11 @@ function CreatedModal({
   }
 
   return (
-    <Modal opened={created !== null} onClose={onClose} title="Ссылка для клиента">
+    <Modal
+      opened={created !== null}
+      onClose={onClose}
+      title={created?.link.kind === 'group' ? 'Ссылка для группы' : 'Ссылка для клиента'}
+    >
       {created && (
         <Stack>
           <Code block style={{ wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
@@ -196,7 +222,8 @@ function EndModal({ call, onClose }: { call: CallLink | null; onClose: () => voi
     <Modal opened={call !== null} onClose={onClose} title="Завершить звонок?">
       <Stack>
         <Text size="sm">
-          Клиент будет отключён, ссылка перестанет работать. Отменить это нельзя — для
+          {call?.kind === 'group' ? 'Клиенты будут отключены' : 'Клиент будет отключён'},
+          ссылка перестанет работать. Отменить это нельзя — для
           нового звонка понадобится новая ссылка.
         </Text>
         <Group justify="flex-end">

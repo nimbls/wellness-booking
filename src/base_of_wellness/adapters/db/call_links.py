@@ -14,6 +14,7 @@ from base_of_wellness.adapters.db.tables import CallLinkRow
 _COLUMNS = (
     CallLinkRow.id,
     CallLinkRow.created_by_operator_id,
+    CallLinkRow.kind,
     CallLinkRow.room,
     CallLinkRow.created_at,
     CallLinkRow.expires_at,
@@ -34,6 +35,7 @@ class SqlCallLinks:
                 insert(CallLinkRow).values(
                     id=link.id,
                     created_by_operator_id=link.created_by_operator_id,
+                    kind=link.kind,
                     room=link.room,
                     code_hash=code_hash,
                     created_at=link.created_at,
@@ -50,6 +52,15 @@ class SqlCallLinks:
         )
         async with self._session_factory() as session:
             return [_link(row) for row in (await session.execute(query)).mappings()]
+
+    async def get_created_by(self, link_id: UUID, operator_id: UUID) -> CallLink | None:
+        async with self._session_factory() as session:
+            row = (
+                (await session.execute(select(*_COLUMNS).where(*_own(link_id, operator_id))))
+                .mappings()
+                .one_or_none()
+            )
+        return None if row is None else _link(row)
 
     async def enter_by_code(
         self, code_hash: str, *, at: datetime, max_duration: timedelta

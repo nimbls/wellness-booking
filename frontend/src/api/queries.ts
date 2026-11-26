@@ -712,7 +712,8 @@ export function useCalls() {
 export function useCreateCall() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => unwrap(api.POST("/api/v1/calls")),
+    mutationFn: (kind: Schemas["CallKind"]) =>
+      unwrap(api.POST("/api/v1/calls", { body: { kind } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.calls }),
   });
 }

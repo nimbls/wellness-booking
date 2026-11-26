@@ -3,13 +3,20 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from enum import StrEnum
 from uuid import UUID
+
+
+class CallKind(StrEnum):
+    INDIVIDUAL = "individual"  # тренер и один клиент (ADR-0065)
+    GROUP = "group"  # тренер и несколько клиентов, клиенты видят только тренера (ADR-0067)
 
 
 @dataclass(frozen=True)
 class CallLink:
     id: UUID
     created_by_operator_id: UUID
+    kind: CallKind
     room: str
     created_at: datetime
     expires_at: datetime

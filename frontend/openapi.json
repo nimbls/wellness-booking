@@ -57,8 +57,25 @@
       },
       "post": {
         "summary": "Create Call",
-        "description": "Новая ссылка; код для адреса — только в этом ответе (ADR-0065).",
+        "description": "Новая ссылка; код для адреса — только в этом ответе (ADR-0065). Без тела —\nиндивидуальный звонок.",
         "operationId": "create_call_api_v1_calls_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CallLinkIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Successful Response",
@@ -66,6 +83,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CallLinkCreatedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -110,6 +137,54 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calls/{call_id}/participants/{identity}": {
+      "delete": {
+        "summary": "Remove Call Participant",
+        "description": "Отключает клиента группового звонка (ADR-0067). Войти снова по ссылке он\nможет: чтобы не пустить совсем, звонок завершают и создают новую ссылку.",
+        "operationId": "remove_call_participant_api_v1_calls__call_id__participants__identity__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          },
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -2433,6 +2508,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Service Unavailable",
             "content": {
@@ -2820,6 +2905,31 @@
             "maxLength": 100,
             "minLength": 1,
             "title": "Code"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           }
         },
         "additionalProperties": false,
@@ -2828,7 +2938,7 @@
           "code"
         ],
         "title": "CallEntryIn",
-        "description": "Код из адреса ссылки после `#` (ADR-0065)."
+        "description": "Код из адреса ссылки после `#` (ADR-0065). В групповой звонок — ещё имя, которое\nувидит тренер, и ключ устройства из браузера клиента (ADR-0067)."
       },
       "CallEntryOut": {
         "properties": {
@@ -2840,6 +2950,9 @@
             "type": "string",
             "title": "Token"
           },
+          "kind": {
+            "$ref": "#/components/schemas/CallKind"
+          },
           "ends_at": {
             "type": "string",
             "format": "date-time",
@@ -2850,10 +2963,19 @@
         "required": [
           "url",
           "token",
+          "kind",
           "ends_at"
         ],
         "title": "CallEntryOut",
         "description": "Вход в комнату LiveKit: адрес сервера и JWT на 10 минут (ADR-0065)."
+      },
+      "CallKind": {
+        "type": "string",
+        "enum": [
+          "individual",
+          "group"
+        ],
+        "title": "CallKind"
       },
       "CallLinkCreatedOut": {
         "properties": {
@@ -2873,12 +2995,27 @@
         "title": "CallLinkCreatedOut",
         "description": "Код для адреса `/app/call.html#<код>` — один раз."
       },
+      "CallLinkIn": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CallKind",
+            "default": "individual"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CallLinkIn",
+        "description": "Вид звонка: индивидуальный (ADR-0065) или групповой (ADR-0067)."
+      },
       "CallLinkOut": {
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid",
             "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CallKind"
           },
           "status": {
             "$ref": "#/components/schemas/CallStatus"
@@ -2926,6 +3063,7 @@
         "type": "object",
         "required": [
           "id",
+          "kind",
           "status",
           "created_at",
           "expires_at",

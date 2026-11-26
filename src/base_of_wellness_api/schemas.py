@@ -10,6 +10,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from base_of_wellness.adapters.call_links import CallKind
 from base_of_wellness.domain import (
     BookingStatus,
     DiscountType,
@@ -26,6 +27,7 @@ from base_of_wellness_api.calls import CallStatus
 MAX_AMOUNT = 10_000_000_000  # 100 млн ₽ в копейках
 MAX_CAPACITY = 1000
 MAX_SOCIALS = 10
+MAX_CALL_NAME = 40  # имя клиента в групповом звонке, подпись под видео (ADR-0067)
 
 Phone = Annotated[str, Field(max_length=32)]
 Name = Annotated[str, Field(max_length=200)]
@@ -101,6 +103,7 @@ class CallLinkOut(BaseModel):
     хэш кода. `ends_at` — до какого момента по ней можно войти."""
 
     id: UUID
+    kind: CallKind
     status: CallStatus
     created_at: datetime
     expires_at: datetime
@@ -116,10 +119,19 @@ class CallLinkCreatedOut(BaseModel):
     code: str
 
 
+class CallLinkIn(Request):
+    """Вид звонка: индивидуальный (ADR-0065) или групповой (ADR-0067)."""
+
+    kind: CallKind = CallKind.INDIVIDUAL
+
+
 class CallEntryIn(Request):
-    """Код из адреса ссылки после `#` (ADR-0065)."""
+    """Код из адреса ссылки после `#` (ADR-0065). В групповой звонок — ещё имя, которое
+    увидит тренер, и ключ устройства из браузера клиента (ADR-0067)."""
 
     code: Annotated[str, Field(min_length=1, max_length=100)]
+    device: Annotated[str, Field(min_length=16, max_length=100)] | None = None
+    name: Annotated[str, Field(max_length=MAX_CALL_NAME)] | None = None
 
 
 class CallEntryOut(BaseModel):
@@ -127,6 +139,7 @@ class CallEntryOut(BaseModel):
 
     url: str
     token: str
+    kind: CallKind
     ends_at: datetime
 
 

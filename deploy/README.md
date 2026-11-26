@@ -116,9 +116,10 @@
    BOW_LIVEKIT_API_URL=http://livekit:7880
    BOW_LIVEKIT_API_KEY=<ключ из keys.env>
    BOW_LIVEKIT_API_SECRET=<секрет из keys.env>
-   # по умолчанию 24 и 120
+   # по умолчанию 24, 120 и 10 (клиентов в групповом звонке, ADR-0067)
    BOW_CALL_LINK_TTL_HOURS=24
    BOW_CALL_MAX_MINUTES=120
+   BOW_CALL_GROUP_SIZE=10
    ```
 
 5. nginx: server-блок `:80` из `bow-rtc.conf` → `nginx -s reload` → сертификат:

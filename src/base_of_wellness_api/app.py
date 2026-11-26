@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from base_of_wellness import application
-from base_of_wellness.adapters.call_links import CallLink
+from base_of_wellness.adapters.call_links import CallKind, CallLink
 from base_of_wellness.adapters.db import (
     SqlAccessLog,
     SqlCallLinks,
@@ -34,12 +34,16 @@ from base_of_wellness_api.access_log import (
 )
 from base_of_wellness_api.calls import (
     CLIENT,
+    CLIENT_NAME,
+    GROUP_CLIENT_PREFIX,
     LIST_LIMIT,
     TRAINER,
+    TRAINER_NAME,
     Calls,
     CallSettings,
     LiveKitRooms,
     end_overdue_calls,
+    group_client_identity,
     new_link,
     status_of,
 )
@@ -52,6 +56,7 @@ from base_of_wellness_api.schemas import (
     CallEntryIn,
     CallEntryOut,
     CallLinkCreatedOut,
+    CallLinkIn,
     CallLinkOut,
     CapacityIn,
     CatalogOut,
@@ -118,6 +123,14 @@ class CallClosed(DomainError):
     """Звонок завершён или ссылка истекла — войти нельзя (ADR-0065)."""
 
 
+class CallGroupFull(Conflict):
+    """В групповом звонке уже наибольшее число клиентов (ADR-0067)."""
+
+
+class CallNameRequired(DomainError):
+    """В групповой звонок входят с именем и ключом устройства (ADR-0067)."""
+
+
 class CallsDisabled(Exception):
     """LiveKit не настроен — видеозвонки выключены (ADR-0065)."""
 
@@ -171,6 +184,7 @@ def create_app(
         now = utcnow()
         return CallLinkOut(
             id=link.id,
+            kind=link.kind,
             status=status_of(link, at=now, max_duration=settings.max_duration),
             created_at=link.created_at,
             expires_at=link.expires_at,
@@ -195,9 +209,13 @@ def create_app(
         return [call_out(link, enabled.settings) for link in links]
 
     @router.post("/calls", status_code=status.HTTP_201_CREATED)
-    async def create_call(operator_id: Owner, enabled: EnabledCalls) -> CallLinkCreatedOut:
-        """Новая ссылка; код для адреса — только в этом ответе (ADR-0065)."""
-        link = new_link(operator_id=operator_id, ttl=enabled.settings.link_ttl)
+    async def create_call(
+        operator_id: Owner, enabled: EnabledCalls, body: CallLinkIn | None = None
+    ) -> CallLinkCreatedOut:
+        """Новая ссылка; код для адреса — только в этом ответе (ADR-0065). Без тела —
+        индивидуальный звонок."""
+        kind = CallKind.INDIVIDUAL if body is None else body.kind
+        link = new_link(operator_id=operator_id, kind=kind, ttl=enabled.settings.link_ttl)
         code = new_secret()
         await enabled.links.create(link, code_hash=digest(code))
         return CallLinkCreatedOut(link=call_out(link, enabled.settings), code=code)
@@ -214,7 +232,20 @@ def create_app(
             raise NotFound("Ссылка не найдена")
         if not link.is_open(utcnow(), enabled.settings.max_duration):
             raise CallClosed("Звонок завершён или ссылка истекла")
-        return _entry(enabled, link, TRAINER)
+        return _entry(enabled, link, TRAINER, TRAINER_NAME)
+
+    @router.delete(
+        "/calls/{call_id}/participants/{identity}", status_code=status.HTTP_204_NO_CONTENT
+    )
+    async def remove_call_participant(
+        call_id: UUID, identity: str, operator_id: Owner, enabled: EnabledCalls
+    ) -> None:
+        """Отключает клиента группового звонка (ADR-0067). Войти снова по ссылке он
+        может: чтобы не пустить совсем, звонок завершают и создают новую ссылку."""
+        link = await enabled.links.get_created_by(call_id, operator_id)
+        if link is None or not identity.startswith(GROUP_CLIENT_PREFIX):
+            raise NotFound("Участник не найден")
+        await enabled.rooms.remove(link.room, identity)
 
     @router.post("/calls/{call_id}/end")
     async def end_call(call_id: UUID, operator_id: Owner, enabled: EnabledCalls) -> CallLinkOut:
@@ -609,6 +640,7 @@ def create_app(
         f"{PREFIX}/calls/entry",
         responses={
             status.HTTP_401_UNAUTHORIZED: {"model": ErrorOut},
+            status.HTTP_409_CONFLICT: {"model": ErrorOut},
             status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ErrorOut},
         },
     )
@@ -621,7 +653,19 @@ def create_app(
         )
         if link is None:
             raise Unauthorized("Ссылка недействительна: истекла, звонок завершён или неверна")
-        return _entry(enabled, link, CLIENT)
+        if link.kind == CallKind.INDIVIDUAL:
+            return _entry(enabled, link, CLIENT, CLIENT_NAME)
+        name = (body.name or "").strip()
+        if not name or body.device is None:
+            raise CallNameRequired("Для группового звонка нужно имя")
+        identity = group_client_identity(link.room, body.device)
+        # Лимит считает API, а не LiveKit (`max_participants`): тренер должен войти и в
+        # полную группу. Двое, вошедшие одновременно на последнее место, войдут оба.
+        present = await enabled.rooms.participants(link.room)
+        clients = {each for each in present if each.startswith(GROUP_CLIENT_PREFIX)}
+        if identity not in clients and len(clients) >= enabled.settings.group_size:
+            raise CallGroupFull("В группе нет мест")
+        return _entry(enabled, link, identity, name)
 
     app.middleware("http")(access_log_middleware(access_log))
     _add_error_handlers(app)
@@ -669,15 +713,18 @@ def _calls_from_env(
             api_secret=livekit["BOW_LIVEKIT_API_SECRET"],
         ),
         settings=CallSettings(
-            link_ttl=config.call_link_ttl(env), max_duration=config.call_max_duration(env)
+            link_ttl=config.call_link_ttl(env),
+            max_duration=config.call_max_duration(env),
+            group_size=config.call_group_size(env),
         ),
     )
 
 
-def _entry(calls: Calls, link: CallLink, identity: str) -> CallEntryOut:
+def _entry(calls: Calls, link: CallLink, identity: str, name: str) -> CallEntryOut:
     return CallEntryOut(
         url=calls.rooms.url,
-        token=calls.rooms.entry_token(room=link.room, identity=identity),
+        token=calls.rooms.entry_token(room=link.room, identity=identity, name=name),
+        kind=link.kind,
         ends_at=link.deadline(calls.settings.max_duration),
     )
 

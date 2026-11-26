@@ -92,6 +92,12 @@ def call_max_duration(env: Mapping[str, str]) -> timedelta:
     return timedelta(minutes=_positive_int(env, "BOW_CALL_MAX_MINUTES", default=120))
 
 
+def call_group_size(env: Mapping[str, str]) -> int:
+    """Сколько клиентов пускает групповой звонок, тренер сверх них; по умолчанию 10
+    (ADR-0067)."""
+    return _positive_int(env, "BOW_CALL_GROUP_SIZE", default=10)
+
+
 def _positive_int(env: Mapping[str, str], name: str, *, default: int) -> int:
     raw = env.get(name, "").strip()
     if not raw:

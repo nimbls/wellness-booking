@@ -662,6 +662,9 @@ class MemoryCallLinks:
             return link
         return self._save(replace(link, started_at=at))
 
+    async def get_created_by(self, link_id: UUID, operator_id: UUID) -> CallLink | None:
+        return self._own(link_id, operator_id)
+
     async def end(self, link_id: UUID, operator_id: UUID, *, at: datetime) -> CallLink | None:
         link = self._own(link_id, operator_id)
         if link is None or link.ended_at is not None:

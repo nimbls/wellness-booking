@@ -29,6 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from base_of_wellness.adapters.call_links import CallKind
 from base_of_wellness.domain import (
     BookingStatus,
     DiscountType,
@@ -446,6 +447,9 @@ class CallLinkRow(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     created_by_operator_id: Mapped[UUID] = _fk("operators")
+    kind: Mapped[CallKind] = mapped_column(
+        StrEnumText(CallKind), server_default=CallKind.INDIVIDUAL.value
+    )
     room: Mapped[str] = mapped_column(Text, unique=True)
     code_hash: Mapped[str] = mapped_column(Text, unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -455,6 +459,7 @@ class CallLinkRow(Base):
 
     __table_args__ = (
         CheckConstraint("expires_at > created_at", name="expires_after_created"),
+        _in("kind", CallKind),
         Index("ix_call_links_created_by_operator_id", "created_by_operator_id"),
         Index(
             "ix_call_links_started_at_open", "started_at", postgresql_where=text("ended_at IS NULL")
