@@ -34,8 +34,9 @@ uv run alembic -x url=postgresql+asyncpg://postgres:postgres@localhost:5432/post
 DB_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/postgres uv run pytest
 ```
 
-После клонирования один раз включи git-хуки репозитория — они запрещают прямой push
-в `master`:
+После клонирования один раз включи git-хуки репозитория — они запрещают коммит и push
+в `master`, force-push и удаление веток (в сессии Claude Code их включает хук
+`SessionStart` из `.claude/settings.json`, см. `docs/environment.md`):
 
 ```
 git config core.hooksPath .githooks

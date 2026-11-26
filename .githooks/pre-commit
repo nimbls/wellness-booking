@@ -1,0 +1,8 @@
+#!/bin/sh
+# Запрещает коммиты непосредственно в master.
+
+branch=$(git symbolic-ref --short -q HEAD)
+if [ "$branch" = "master" ]; then
+    echo "pre-commit: коммит в master запрещён — создайте ветку (AGENTS.md, «Git»)." >&2
+    exit 1
+fi

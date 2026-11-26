@@ -12,3 +12,18 @@ node_modules/
 
 # Рабочие копии агентов
 .claude/worktrees/
+
+# Секреты
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+credentials*
+
+# Служебное Claude Code
+.claude/settings.local.json
+.DS_Store
+
+# Планы и handoff скилла orchestrate
+.work/
