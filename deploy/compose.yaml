@@ -72,8 +72,9 @@ services:
       - "7882:7882/udp"
       - "3478:3478/udp"
       - "5349:5349/tcp"
+    # Одна сеть: с двумя интерфейсами LiveKit отвечает на UDP с адреса внутренней сети,
+    # и пакеты уходят наружу без NAT (2026-11-18).
     networks:
-      - default
       - bow-rtc
     mem_limit: 512m
 
@@ -87,8 +88,8 @@ networks:
   bow-db:
     internal: true
   # API и LiveKit: выдача JWT не нужна, только удаление комнаты при завершении звонка.
-  bow-rtc:
-    internal: true
+  # nginx, API и LiveKit. Не internal: LiveKit отвечает клиентам через NAT этой сети.
+  bow-rtc: {}
 
 volumes:
   postgres-data:

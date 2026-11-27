@@ -52,7 +52,7 @@ Docker Compose в `/opt/base-of-wellness`, git там нет. Лендинг-з�
 | `base-of-wellness-certbot-1` | `certbot/certbot` | `certbot renew` раз в 12 часов |
 | `base-of-wellness-api-1` | `ghcr.io/nimbls/bow-backend:<коммит>` | API операторов, сети `bow-edge` и `bow-db` |
 | `base-of-wellness-postgres-1` | `postgres:17` | БД `bow`, том `postgres-data`, только сеть `bow-db` |
-| `base-of-wellness-livekit-1` | `livekit/livekit-server:v1.13.11` | Видеозвонки (ADR-0065): сети `default` (nginx) и `bow-rtc` (API); наружу UDP 7882, TCP 7881, UDP 3478 |
+| `base-of-wellness-livekit-1` | `livekit/livekit-server:v1.13.11` | Видеозвонки (ADR-0065): одна сеть `bow-rtc` (nginx и API, не internal — ответы по UDP идут через её NAT); наружу UDP 7882, TCP 7881, UDP 3478, TCP 5349 (TURN по TLS) |
 
 - Интерфейс оператора — `https://example.com/app/`, API — `/api/v1`.
 - Окружение API и пароль БД — `bow/api.env`, `bow/postgres.env` (600, root).
