@@ -12,6 +12,7 @@ import createClient from 'openapi-fetch';
 import {
   AudioPresets,
   ConnectionQuality,
+  createLocalTracks,
   DisconnectReason,
   isBrowserSupported,
   LocalVideoTrack,
@@ -239,9 +240,16 @@ async function join() {
     .on(RoomEvent.AudioPlaybackStatusChanged, updateWaiting)
     .on(RoomEvent.Disconnected, onDisconnected);
 
+  // Камера и микрофон — до входа в комнату, пока звука собеседника ещё нет. На iPhone
+  // включение микрофона переводит звук телефона в режим разговора, и звук, который уже
+  // играет, замолкает: клиент, вошедший после тренера, видел его, но не слышал.
+  // Страница, которая снимает микрофон, к тому же может включать звук без нажатия.
+  const tracks = await createLocalTracks({ audio: true, video: true }).catch(() => []);
+
   try {
     await room.connect(entry.url, entry.token, { autoSubscribe: !onlyTrainer });
   } catch {
+    tracks.forEach((track) => track.stop());
     room = null;
     show('Не удалось подключиться', 'Сервер видеосвязи недоступен. Попробуйте ещё раз.', {
       label: 'Попробовать снова',
@@ -266,9 +274,12 @@ async function join() {
 
   controls.hidden = false;
   updateWaiting();
-  try {
-    await room.localParticipant.enableCameraAndMicrophone();
-  } catch {
+  const participant = room.localParticipant;
+  const published = await Promise.all(tracks.map((track) => participant.publishTrack(track))).then(
+    () => tracks.length > 0,
+    () => false,
+  );
+  if (!published) {
     flash('Нет доступа к камере или микрофону. Разрешите их в настройках браузера — без них вас не увидят и не услышат.');
   }
   showLocalVideo();
