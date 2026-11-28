@@ -18,7 +18,8 @@ env:
 
 jobs:
   image:
-    if: github.event_name == 'push'
+    # В публичной копии (демо) образ не собирается и не выкатывается.
+    if: github.repository == 'nimbls/bow-backend' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -32,7 +33,7 @@ jobs:
       - run: docker push "$IMAGE:$GITHUB_SHA"
 
   deploy:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.repository == 'nimbls/bow-backend' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     concurrency: deploy
     permissions:
